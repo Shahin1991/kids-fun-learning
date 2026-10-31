@@ -3,7 +3,7 @@ import { addToyRoom } from "@/lib/toy3d/scenery";
 import { Spring } from "@/lib/toy3d/spring";
 import { ToyScene, type PickInfo } from "@/lib/toy3d/ToyScene";
 import { botColumn, COLS, drop, emptyBoard, findWin, idx, isFull, landingRow, ROWS, type Board, type Disc } from "./connect4";
-import type { BoardEngine, BoardOptions, GameLevel } from "./types";
+import type { BoardEngine, BoardOptions, GameLevel, Side } from "./types";
 
 const CELL = 1.1;
 const LEG = 0.9;
@@ -41,6 +41,14 @@ export class Connect4Engine extends ToyScene implements BoardEngine {
   private level: GameLevel;
   /** A friend drops the yellow discs instead of the robot */
   private friend: boolean;
+  /** Two-device play: the side this device plays */
+  private seat: Side | null = null;
+  /** Who starts this game, when two devices agreed on it */
+  private firstSide: Side | null = null;
+  /** Moves from the other device (or a catch-up replay) waiting for their turn */
+  private queue: { col: number; by: Side }[] = [];
+  /** Catching up: discs appear in place without the drop */
+  private fast = false;
   private games = 0;
   private timers: ReturnType<typeof setTimeout>[] = [];
   private hoverCol = 3;
@@ -109,7 +117,31 @@ export class Connect4Engine extends ToyScene implements BoardEngine {
     this.newGame();
   }
 
-  newGame() {
+  setSeat(seat: Side | null) {
+    this.seat = seat;
+    if (seat) this.friend = true;
+  }
+
+  remoteMove(col: number, by: Side) {
+    this.queue.push({ col, by });
+    this.drain();
+  }
+
+  /** Drops the next queued disc once it is that side's turn. */
+  private drain() {
+    while (this.queue.length && this.turn === this.queue[0].by) {
+      const { col, by } = this.queue.shift()!;
+      if (landingRow(this.board, col) < 0) continue;
+      this.fast = this.queue.length > 0;
+      this.dropDisc(col, by);
+      return;
+    }
+    this.fast = false;
+  }
+
+  newGame(first?: Side) {
+    this.firstSide = first ?? null;
+    this.queue = [];
     this.timers.forEach(clearTimeout);
     this.timers = [];
     // The board empties the way the real toy does: every disc drops out of the bottom.
@@ -137,6 +169,7 @@ export class Connect4Engine extends ToyScene implements BoardEngine {
 
   /** Oops: take back your last disc (and Robo's answer to it). The discs slip out of the bottom. Only on your turn. With a friend, just the last disc. */
   undo() {
+    if (this.seat) return;
     if (this.friend ? !this.humanTurn() || !this.history.length : this.turn !== "player" || !this.history.some((h) => h.by === "player")) return;
     while (this.history.length) {
       const e = this.history.pop()!;
@@ -167,11 +200,12 @@ export class Connect4Engine extends ToyScene implements BoardEngine {
   }
 
   private emitUndo() {
-    this.opts.onUndoable?.(this.friend ? this.humanTurn() && this.history.length > 0 : this.turn === "player" && this.history.some((h) => h.by === "player"));
+    this.opts.onUndoable?.(this.seat ? false : this.friend ? this.humanTurn() && this.history.length > 0 : this.turn === "player" && this.history.some((h) => h.by === "player"));
   }
 
-  /** A person is aiming: always on "player", and on "bot" too when a friend plays yellow. */
+  /** A person on this device is aiming: "player", "bot" too when a friend plays yellow, and only their own side with two devices. */
   private humanTurn() {
+    if (this.seat) return this.turn === this.seat;
     return this.turn === "player" || (this.friend && this.turn === "bot");
   }
 
@@ -233,13 +267,14 @@ export class Connect4Engine extends ToyScene implements BoardEngine {
 
   // ---- flow ----
   private beginTurn() {
-    const botStarts = this.games % 2 === 1;
+    const botStarts = this.firstSide ? this.firstSide === "bot" : this.games % 2 === 1;
     if (botStarts) {
       this.startBotTurn();
     } else {
       this.turn = "player";
       this.setHoverAs(1);
       this.opts.onStatus?.("player");
+      this.drain();
     }
   }
 
@@ -256,7 +291,10 @@ export class Connect4Engine extends ToyScene implements BoardEngine {
     this.turn = "bot";
     this.opts.onStatus?.("bot");
     this.setHoverAs(2);
-    if (this.friend) return this.emitUndo();
+    if (this.friend) {
+      this.emitUndo();
+      return this.drain();
+    }
     // The bot's disc wanders over a couple of columns, then settles on its choice.
     const wander = Math.floor(Math.random() * COLS);
     this.hoverCol = wander;
@@ -271,7 +309,8 @@ export class Connect4Engine extends ToyScene implements BoardEngine {
 
   private tryDrop(col: number) {
     if (!this.humanTurn() || landingRow(this.board, col) < 0) return;
-    this.dropDisc(col, this.turn as "player" | "bot");
+    this.dropDisc(col, this.turn as Side);
+    if (this.seat) this.opts.onLocalMove?.(col);
   }
 
   private dropDisc(col: number, by: "player" | "bot") {
@@ -286,7 +325,7 @@ export class Connect4Engine extends ToyScene implements BoardEngine {
     const y0 = TOP_Y + 1;
     group.position.set(colX(col), y0, 0);
     this.stage.scene.add(group);
-    this.discs[idx(row, col)] = { group, disc: d, col, row, y: this.reduced ? rowY(row) : y0, vy: 0, bounces: 0, landed: false, squash: new Spring(0, 0, 260, 9), party: -1, vx: 0, spin: 0 };
+    this.discs[idx(row, col)] = { group, disc: d, col, row, y: this.reduced || this.fast ? rowY(row) : y0, vy: 0, bounces: 0, landed: false, squash: new Spring(0, 0, 260, 9), party: -1, vx: 0, spin: 0 };
     this.pending = { col, row, by };
   }
 
@@ -304,6 +343,7 @@ export class Connect4Engine extends ToyScene implements BoardEngine {
       this.setHoverAs(1);
       this.opts.onStatus?.("player");
       this.emitUndo();
+      this.drain();
     }
   }
 

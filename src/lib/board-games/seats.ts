@@ -23,6 +23,12 @@ export function seatLabel(seat: number, humans: number): SeatLabel {
   return { ...b, human: false, you: false };
 }
 
+/** Two-device play: this device's own seat reads as "You" ("Your turn!"), the other stays "Player 2". */
+export function seatLabelFor(seat: number, humans: number, localSeat: number | null): SeatLabel {
+  const l = seatLabel(seat, humans);
+  return localSeat !== null && seat === localSeat ? { ...l, name: "You", you: true } : l;
+}
+
 /** "You are rolling…" / "Player 2 is rolling…" */
 export const is = (l: SeatLabel) => (l.you ? "are" : "is");
 

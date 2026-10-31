@@ -8,6 +8,7 @@ export default function LudoPage() {
       title="Ludo"
       moduleId="ludo"
       showLevel
+      sides={["🔴", "🟡"]}
       make={async (container, opts) => {
         const { LudoEngine } = await import("@/lib/board-games/LudoEngine");
         return new LudoEngine(container, opts);

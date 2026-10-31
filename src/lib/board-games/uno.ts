@@ -189,3 +189,31 @@ export function botAction(s: UnoState, p: number, level: Level, rand: () => numb
   });
   return finish(scored.sort((a, b) => b.sc - a.sc)[0].c);
 }
+
+/** One step a person takes, sent to the other device in two-device play. */
+export type UnoMove = { kind: "play"; cardId: number; colour?: Colour } | { kind: "draw" } | { kind: "pass" };
+
+/** A two-device game starts from the shared seed, with `first` to play. */
+export const newSharedGame = (players: number, first: number, rand: () => number): UnoState => ({ ...newGame(players, rand), turn: first });
+
+/**
+ * Applies player p's move. Both devices run this with the same seeded `rand` on the same moves, so they stay identical.
+ * A move that doesn't fit (not their turn, a card they don't have) changes nothing.
+ */
+export function applyUnoMove(s: UnoState, p: number, m: UnoMove, rand: () => number): UnoState {
+  if (!unoMoveFits(s, p, m)) return s;
+  if (m.kind === "play") return playCard(s, p, m.cardId, m.colour, rand).state;
+  if (m.kind === "draw") return drawOne(s, p, rand).state;
+  return passTurn(s);
+}
+
+/** Whether player p may make this move now (checked without using up any random numbers). */
+export function unoMoveFits(s: UnoState, p: number, m: UnoMove): boolean {
+  if (s.winner !== null || s.turn !== p) return false;
+  if (m.kind === "play") {
+    const card = s.hands[p].find((c) => c.id === m.cardId);
+    return Boolean(card) && canPlay(card!, s) && (s.drew === null || s.drew === card!.id);
+  }
+  if (m.kind === "draw") return s.drew === null;
+  return true;
+}

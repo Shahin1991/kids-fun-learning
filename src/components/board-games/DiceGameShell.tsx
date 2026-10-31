@@ -3,12 +3,14 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
+import { RemoteLobby } from "@/components/multiplayer/RemoteLobby";
+import { useOnlinePlayAllowed, useRemoteGame } from "@/components/multiplayer/useRemoteGame";
 import { useAppReducedMotion } from "@/components/ReducedMotionProvider";
 import { clampHumans } from "@/lib/board-games/seats";
 import { ChipRow, GameSettings } from "./GameSettings";
 import { audioManager } from "@/lib/audio/AudioManager";
 import { finishActivity } from "@/lib/activity";
-import type { DiceEngine, DiceOptions, DiceSound, DiceState } from "@/lib/board-games/dice-types";
+import type { DiceAction, DiceEngine, DiceOptions, DiceSound, DiceState } from "@/lib/board-games/dice-types";
 import type { GameLevel } from "@/lib/board-games/types";
 import type { ToyEngine } from "@/lib/toy3d/ToyScene";
 
@@ -48,17 +50,52 @@ function sound(k: DiceSound, n = 0) {
 const EMPTY: DiceState = { players: [], current: 0, canRoll: false, choosing: false, message: "", winner: null, rolled: null };
 const stripEmoji = (s: string) => s.replace(/[\p{Extended_Pictographic}️]/gu, "").trim();
 
-/** Shared page for the 3D dice board games: players strip, roll button, player-count and level chips. */
-export function DiceGameShell({ title, moduleId, make, showLevel = false }: { title: string; moduleId: string; make: (container: HTMLElement, opts: DiceOptions) => Promise<DiceEngine>; showLevel?: boolean }) {
+/**
+ * Shared page for the 3D dice board games: players strip, roll button, player-count and level chips.
+ * Two children can also play on two devices (`sides` are seat 1 and seat 2's colours, for the join screen).
+ */
+export function DiceGameShell({ title, moduleId, make, showLevel = false, sides = ["🔵", "🔴"] }: { title: string; moduleId: string; make: (container: HTMLElement, opts: DiceOptions) => Promise<DiceEngine>; showLevel?: boolean; sides?: [string, string] }) {
   const reduced = useAppReducedMotion();
   const [state, setState] = useState<DiceState>(EMPTY);
   const [count, setCount] = useState(2);
   const [humans, setHumans] = useState(1);
   const [level, setLevel] = useState<GameLevel>("easy");
+  /** Playing with a friend on another device */
+  const [remoteOn, setRemoteOn] = useState(false);
+  const remoteOnRef = useRef(false);
   const engineRef = useRef<DiceEngine | null>(null);
   const cfgRef = useRef({ players: 2, humans: 1, level: "easy" as GameLevel });
   const lastSpoken = useRef("");
   const key = `dice-game-${moduleId}`;
+  const onlineAllowed = useOnlinePlayAllowed();
+
+  const setRemote = (on: boolean) => {
+    remoteOnRef.current = on;
+    setRemoteOn(on);
+  };
+
+  // Two devices: both seats are people, the host is seat 0; the round says who rolls first
+  const remote = useRemoteGame<DiceAction, null>(
+    {
+      game: moduleId,
+      config: () => null,
+      onReset: (round, moves, seat) => {
+        setRemote(true);
+        const engine = engineRef.current;
+        if (!engine) return;
+        engine.setLocalSeat(seat);
+        engine.newGame({ players: 2, humans: 2, level: cfgRef.current.level, first: round.first });
+        moves.forEach((p) => engine.applyRemote(p.move));
+      },
+      onMove: (p) => engineRef.current?.applyRemote(p.move),
+      onLinkJoin: () => setRemote(true),
+    },
+    onlineAllowed,
+  );
+  const remoteRef = useRef(remote);
+  useEffect(() => {
+    remoteRef.current = remote;
+  });
 
   useEffect(() => {
     let saved = { players: 2, humans: 1, level: "easy" as GameLevel };
@@ -89,7 +126,14 @@ export function DiceGameShell({ title, moduleId, make, showLevel = false }: { ti
       // ignore
     }
     audioManager.play("success");
+    engineRef.current?.setLocalSeat(null);
     engineRef.current?.newGame({ players, humans: h, level: lv });
+  };
+
+  /** Back from two-device play to playing on this device */
+  const leaveRemote = () => {
+    setRemote(false);
+    apply(cfgRef.current.players, cfgRef.current.humans, cfgRef.current.level);
   };
 
   const done = state.winner !== null;
@@ -105,6 +149,7 @@ export function DiceGameShell({ title, moduleId, make, showLevel = false }: { ti
           players: cfgRef.current.players,
           humans: cfgRef.current.humans,
           level: cfgRef.current.level,
+          onAction: (a) => remoteRef.current.move(a),
           onState: (s) => {
             setState(s);
             if (s.message !== lastSpoken.current) {
@@ -114,10 +159,12 @@ export function DiceGameShell({ title, moduleId, make, showLevel = false }: { ti
           },
           onSound: sound,
           onResult: ({ result, players, humans: h, level: lv }) => {
-            if (result === "win") void finishActivity(moduleId, { score: 1, variant: `${players}p${h}h-${lv}` });
+            // With two devices both players are people, so both get a star for the finished game
+            if (result === "win") void finishActivity(moduleId, { score: 1, variant: remoteOnRef.current ? "remote" : `${players}p${h}h-${lv}` });
           },
         });
         engineRef.current = engine;
+        remoteRef.current.replay();
         return engine as ToyEngine;
       }}
     >
@@ -153,19 +200,27 @@ export function DiceGameShell({ title, moduleId, make, showLevel = false }: { ti
           <GameSettings title="Game settings">
             {(close) => (
               <>
-                <ChipRow
+                <ChipRow<number | "remote">
                   label="Who is playing?"
-                  value={humans}
+                  value={remoteOn ? "remote" : humans}
                   options={[
                     { id: 1, text: "🧒 1 person", aria: "One person plays against robots" },
                     { id: 2, text: "🧒🧒 2 people", aria: "Two people share the device" },
+                    ...(onlineAllowed || remoteOn ? [{ id: "remote" as const, text: "📱 2 devices", aria: "Play with a friend on another device" }] : []),
                   ]}
                   onPick={(h) => {
-                    apply(count, h, level);
+                    if (h === "remote") setRemote(true);
+                    else {
+                      if (remoteOn) {
+                        remote.leave();
+                        setRemote(false);
+                      }
+                      apply(count, h, level);
+                    }
                     close();
                   }}
                 />
-                <ChipRow
+                {!remoteOn && <ChipRow
                   label="How many seats?"
                   value={count}
                   options={[2, 3, 4].map((n) => ({ id: n, text: `👥 ${n}`, aria: `${n} players` }))}
@@ -173,8 +228,8 @@ export function DiceGameShell({ title, moduleId, make, showLevel = false }: { ti
                     apply(n, humans, level);
                     close();
                   }}
-                />
-                {showLevel && (
+                />}
+                {showLevel && !remoteOn && (
                   <ChipRow
                     label="How clever are the robots?"
                     value={level}
@@ -188,11 +243,22 @@ export function DiceGameShell({ title, moduleId, make, showLevel = false }: { ti
               </>
             )}
           </GameSettings>
-          <button type="button" onClick={() => apply(count, humans, level)} className={`min-h-14 rounded-2xl px-5 text-xl font-bold text-ink shadow-md active:scale-95 ${done ? "animate-bounce bg-kid-green" : "bg-kid-yellow"}`}>
+          <button
+            type="button"
+            onClick={() => (remoteOn ? remote.rematch() : apply(count, humans, level))}
+            disabled={remoteOn && remote.info.phase !== "playing"}
+            className={`min-h-14 rounded-2xl px-5 text-xl font-bold text-ink shadow-md active:scale-95 disabled:opacity-35 ${done ? "animate-bounce bg-kid-green" : "bg-kid-yellow"}`}
+          >
             🔄 {done ? "Play again" : "New game"}
           </button>
+          {remoteOn && remote.info.seat !== null && (
+            <span className="rounded-2xl bg-surface px-3 py-3 text-lg font-bold text-foreground shadow" aria-label={`Playing on two devices as Player ${remote.info.seat + 1}`}>
+              📱 {sides[remote.info.seat]}
+            </span>
+          )}
         </div>
       </div>
+      {remoteOn && <RemoteLobby info={remote.info} sides={sides} onHost={remote.host} onInvite={remote.invite} onJoin={remote.join} onLeave={remote.leave} onClose={leaveRemote} onRetry={remote.reset} />}
     </ToyGame>
   );
 }

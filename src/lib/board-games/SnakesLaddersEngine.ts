@@ -2,9 +2,9 @@ import * as THREE from "three";
 import { addToyRoom } from "@/lib/toy3d/scenery";
 import { ToyScene } from "@/lib/toy3d/ToyScene";
 import { Dice3D } from "./dice3d";
-import type { DiceEngine, DiceOptions, DiceState } from "./dice-types";
+import type { DiceAction, DiceEngine, DiceOptions, DiceState } from "./dice-types";
 import { makePawn, Mover } from "./pawn";
-import { clampHumans, is, seatLabel } from "./seats";
+import { clampHumans, is, seatLabelFor } from "./seats";
 import { LADDERS, moveFrom, SNAKES, squareCell } from "./snakes-ladders";
 import type { GameLevel } from "./types";
 
@@ -166,6 +166,10 @@ export class SnakesLaddersEngine extends ToyScene implements DiceEngine {
   private timers: ReturnType<typeof setTimeout>[] = [];
   private level: GameLevel = "easy";
   private humans = 1;
+  /** Two-device play: the seat this device plays */
+  private localSeat: number | null = null;
+  /** Rolls from the other device (or a catch-up replay) waiting for their turn */
+  private queue: DiceAction[] = [];
 
   constructor(container: HTMLElement, private opts: DiceOptions = {}) {
     super(container, 0xbfe6ff, opts, 40);
@@ -186,9 +190,10 @@ export class SnakesLaddersEngine extends ToyScene implements DiceEngine {
   }
 
   // ---- public API ----
-  newGame(cfg: { players: number; humans: number; level: GameLevel }) {
+  newGame(cfg: { players: number; humans: number; level: GameLevel; first?: number }) {
     this.timers.forEach(clearTimeout);
     this.timers = [];
+    this.queue = [];
     this.count = Math.max(2, Math.min(4, cfg.players));
     this.humans = clampHumans(cfg.humans, this.count);
     this.level = cfg.level;
@@ -204,14 +209,38 @@ export class SnakesLaddersEngine extends ToyScene implements DiceEngine {
     this.dice.hide();
     this.rolled = null;
     this.winner = null;
-    this.current = 0;
+    this.current = Math.max(0, Math.min(this.count - 1, cfg.first ?? 0));
     this.phase = "idle";
     this.startTurn();
   }
 
   roll() {
-    if (this.phase !== "idle" || !this.isHuman(this.current)) return;
-    this.doRoll();
+    if (this.phase !== "idle" || !this.mine(this.current)) return;
+    const value = 1 + Math.floor(Math.random() * 6);
+    if (this.localSeat !== null) this.opts.onAction?.({ kind: "roll", value });
+    this.doRoll(value);
+  }
+
+  setLocalSeat(seat: number | null) {
+    this.localSeat = seat;
+  }
+
+  applyRemote(a: DiceAction) {
+    this.queue.push(a);
+    this.drain();
+  }
+
+  /** Rolls once the game is waiting for one */
+  private drain() {
+    const a = this.queue[0];
+    if (!a || a.kind !== "roll" || this.phase !== "idle" || !this.isHuman(this.current)) return;
+    this.queue.shift();
+    this.doRoll(a.value);
+  }
+
+  /** A person on this device rolls for this seat (with two devices, only for their own seat) */
+  private mine(seat: number) {
+    return this.isHuman(seat) && (this.localSeat === null || seat === this.localSeat);
   }
 
   activate(id: string) {
@@ -219,7 +248,7 @@ export class SnakesLaddersEngine extends ToyScene implements DiceEngine {
   }
 
   private label(seat: number) {
-    return seatLabel(seat, this.humans);
+    return seatLabelFor(seat, this.humans, this.localSeat);
   }
 
   private isHuman(seat: number) {
@@ -243,7 +272,7 @@ export class SnakesLaddersEngine extends ToyScene implements DiceEngine {
     const state: DiceState = {
       players: Array.from({ length: this.count }, (_, i) => ({ name: this.label(i).name, emoji: this.label(i).emoji, color: PALETTE[i].css, info: this.pos[i] === 0 ? "Start" : `Square ${this.pos[i]}`, human: this.isHuman(i) })),
       current: this.current,
-      canRoll: this.phase === "idle" && this.isHuman(this.current),
+      canRoll: this.phase === "idle" && this.mine(this.current),
       choosing: false,
       message: this.message,
       winner: this.winner,
@@ -253,7 +282,8 @@ export class SnakesLaddersEngine extends ToyScene implements DiceEngine {
   }
 
   private later(ms: number, fn: () => void) {
-    this.timers.push(setTimeout(fn, this.reduced ? Math.min(ms, 150) : ms));
+    // Catching up after a reload: hurry through the moves already played
+    this.timers.push(setTimeout(fn, this.reduced || this.queue.length > 0 ? Math.min(ms, 150) : ms));
   }
 
   private startTurn() {
@@ -261,15 +291,17 @@ export class SnakesLaddersEngine extends ToyScene implements DiceEngine {
     this.pawns.forEach((p, i) => (p.mover.glow = i === this.current && this.isHuman(i) ? 1 : 0));
     const me = this.label(this.current);
     if (!me.human) this.message = `${me.name} ${is(me)} rolling…`;
-    else this.message = me.you ? "Your turn! Roll the dice 🎲" : `${me.name}'s turn! Pass the device, then roll 🎲`;
+    else if (me.you) this.message = "Your turn! Roll the dice 🎲";
+    else this.message = this.localSeat !== null ? `Waiting for ${me.name}… ⏳` : `${me.name}'s turn! Pass the device, then roll 🎲`;
     this.emit();
     if (!this.isHuman(this.current)) this.later(1000, () => this.doRoll());
+    this.drain();
   }
 
-  private doRoll() {
+  private doRoll(given?: number) {
     this.phase = "rolling";
     this.pawns.forEach((p) => (p.mover.glow = 0));
-    const value = 1 + Math.floor(Math.random() * 6);
+    const value = given ?? 1 + Math.floor(Math.random() * 6);
     this.rolled = value;
     this.message = `${this.label(this.current).name} rolled…`;
     this.emit();

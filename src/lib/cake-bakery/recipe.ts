@@ -91,14 +91,7 @@ export const CUSTOMERS: Customer[] = [
   { name: "Sam", skin: "#c68a63", outfit: "#4fd18b", hair: "#3a2418", hairStyle: "curly" },
 ];
 
-/** Simple seeded random so tests are deterministic. */
-export function rng(seed: number) {
-  let s = seed >>> 0 || 1;
-  return () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
+export { rng } from "@/lib/random";
 
 const pick = <T,>(list: T[], r: () => number) => list[Math.floor(r() * list.length) % list.length];
 

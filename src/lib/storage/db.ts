@@ -20,6 +20,8 @@ export interface AppSettings {
   disabledModules: string[];
   /** Daily play limit in minutes; null/undefined means no timer. */
   timerMinutes?: number | null;
+  /** Two-device play through the relay (Play Together board games); missing means off. */
+  onlinePlay?: boolean;
   /** Spoken voice speed, style and device voice; missing means the defaults (slow, natural, automatic). */
   voice?: Partial<VoicePrefs>;
 }

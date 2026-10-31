@@ -2,10 +2,10 @@ import * as THREE from "three";
 import { addToyRoom } from "@/lib/toy3d/scenery";
 import { ToyScene, type PickInfo } from "@/lib/toy3d/ToyScene";
 import { Dice3D } from "./dice3d";
-import type { DiceEngine, DiceOptions, DiceState } from "./dice-types";
+import type { DiceAction, DiceEngine, DiceOptions, DiceState } from "./dice-types";
 import { applyMove, BASE, BASE_SLOTS, botChoose, cellOf, FINISHED, LANES, legalMoves, newGame, passTurn, SAFE, START_ABS, TRACK, type LudoState } from "./ludo";
 import { makePawn, Mover } from "./pawn";
-import { clampHumans, is, seatLabel } from "./seats";
+import { clampHumans, is, seatLabelFor } from "./seats";
 import type { GameLevel } from "./types";
 
 const TOP = 0.3;
@@ -112,6 +112,10 @@ export class LudoEngine extends ToyScene implements DiceEngine {
   private timers: ReturnType<typeof setTimeout>[] = [];
   private movable: Set<string> = new Set();
   private count: number;
+  /** Two-device play: the seat this device plays */
+  private localSeat: number | null = null;
+  /** Rolls and pawn choices from the other device (or a catch-up replay) waiting for their moment */
+  private queue: DiceAction[] = [];
 
   constructor(container: HTMLElement, private opts: DiceOptions = {}) {
     super(container, 0xc9ecff, opts, 40);
@@ -132,9 +136,10 @@ export class LudoEngine extends ToyScene implements DiceEngine {
   }
 
   // ---- public API ----
-  newGame(cfg: { players: number; humans: number; level: GameLevel }) {
+  newGame(cfg: { players: number; humans: number; level: GameLevel; first?: number }) {
     this.timers.forEach(clearTimeout);
     this.timers = [];
+    this.queue = [];
     this.count = Math.max(2, Math.min(4, cfg.players));
     this.level = cfg.level;
     this.humans = clampHumans(cfg.humans, this.count);
@@ -142,6 +147,7 @@ export class LudoEngine extends ToyScene implements DiceEngine {
     this.pawns = [];
     this.pickables = [];
     this.state = newGame(PLAYER_SETS[this.count]);
+    if (cfg.first) this.state = { ...this.state, turn: Math.min(this.count - 1, cfg.first) };
     for (const colour of this.state.players) {
       for (let token = 0; token < 4; token++) {
         const group = makePawn(COLOUR[colour].hex, 0.78);
@@ -161,8 +167,37 @@ export class LudoEngine extends ToyScene implements DiceEngine {
   }
 
   roll() {
-    if (this.phase !== "idle" || !this.isHumanColour(this.state.players[this.state.turn])) return;
-    this.doRoll();
+    if (this.phase !== "idle" || !this.mine(this.state.players[this.state.turn])) return;
+    const value = 1 + Math.floor(Math.random() * 6);
+    if (this.localSeat !== null) this.opts.onAction?.({ kind: "roll", value });
+    this.doRoll(value);
+  }
+
+  setLocalSeat(seat: number | null) {
+    this.localSeat = seat;
+  }
+
+  applyRemote(a: DiceAction) {
+    this.queue.push(a);
+    this.drain();
+  }
+
+  /** Plays the next queued action once the game is waiting for it: a roll when idle, a pawn when choosing. */
+  private drain() {
+    const a = this.queue[0];
+    if (!a) return;
+    if (a.kind === "roll" && this.phase === "idle" && this.isHumanColour(this.state.players[this.state.turn])) {
+      this.queue.shift();
+      this.doRoll(a.value);
+    } else if (a.kind === "choose" && this.phase === "choose") {
+      this.queue.shift();
+      this.choose(a.token, true);
+    }
+  }
+
+  /** A person on this device plays this colour (with two devices, only their own) */
+  private mine(colour: number) {
+    return this.isHumanColour(colour) && (this.localSeat === null || this.seatOf(colour) === this.localSeat);
   }
 
   activate(id: string) {
@@ -175,7 +210,7 @@ export class LudoEngine extends ToyScene implements DiceEngine {
   }
 
   private label(colour: number) {
-    return seatLabel(this.seatOf(colour), this.humans);
+    return seatLabelFor(this.seatOf(colour), this.humans, this.localSeat);
   }
 
   private isHumanColour(colour: number) {
@@ -230,7 +265,7 @@ export class LudoEngine extends ToyScene implements DiceEngine {
     const st: DiceState = {
       players,
       current: this.state.turn,
-      canRoll: this.phase === "idle" && this.isHumanColour(this.state.players[this.state.turn]),
+      canRoll: this.phase === "idle" && this.mine(this.state.players[this.state.turn]),
       choosing: this.phase === "choose",
       message: this.message,
       winner: this.state.winner === null ? null : this.state.players.indexOf(this.state.winner),
@@ -240,7 +275,8 @@ export class LudoEngine extends ToyScene implements DiceEngine {
   }
 
   private later(ms: number, fn: () => void) {
-    this.timers.push(setTimeout(fn, this.reduced ? Math.min(ms, 150) : ms));
+    // Catching up after a reload: hurry through the moves already played
+    this.timers.push(setTimeout(fn, this.reduced || this.queue.length > 0 ? Math.min(ms, 150) : ms));
   }
 
   private startTurn() {
@@ -249,15 +285,17 @@ export class LudoEngine extends ToyScene implements DiceEngine {
     const colour = this.state.players[this.state.turn];
     const me = this.label(colour);
     if (!me.human) this.message = `${me.name} ${is(me)} rolling…`;
-    else this.message = me.you ? "Your turn! Roll the dice 🎲" : `${me.name}'s turn! Pass the device, then roll 🎲`;
+    else if (me.you) this.message = "Your turn! Roll the dice 🎲";
+    else this.message = this.localSeat !== null ? `Waiting for ${me.name}… ⏳` : `${me.name}'s turn! Pass the device, then roll 🎲`;
     this.emit();
     if (!this.isHumanColour(colour)) this.later(1000, () => this.doRoll());
+    this.drain();
   }
 
-  private doRoll() {
+  private doRoll(given?: number) {
     this.phase = "rolling";
     const colour = this.state.players[this.state.turn];
-    const value = 1 + Math.floor(Math.random() * 6);
+    const value = given ?? 1 + Math.floor(Math.random() * 6);
     this.rolled = value;
     this.message = `${this.label(colour).name} ${is(this.label(colour))} rolling…`;
     this.emit();
@@ -288,8 +326,9 @@ export class LudoEngine extends ToyScene implements DiceEngine {
       this.phase = "choose";
       this.movable = new Set(moves.map((t) => `${colour}:${t}`));
       moves.forEach((t) => (this.pawnAt(colour, t).mover.glow = 1));
-      this.message = "Tap a glowing pawn 👆";
+      this.message = this.mine(colour) ? "Tap a glowing pawn 👆" : `${this.label(colour).name} ${is(this.label(colour))} choosing a pawn…`;
       this.emit();
+      this.drain();
       return;
     }
     const human = this.isHumanColour(colour);
@@ -297,9 +336,11 @@ export class LudoEngine extends ToyScene implements DiceEngine {
     this.later(human ? 300 : 650, () => this.execute(colour, token, value));
   }
 
-  private choose(token: number) {
+  private choose(token: number, fromOtherDevice = false) {
     const colour = this.state.players[this.state.turn];
     if (this.phase !== "choose" || this.rolled === null || !this.movable.has(`${colour}:${token}`)) return;
+    if (!fromOtherDevice && !this.mine(colour)) return;
+    if (!fromOtherDevice && this.localSeat !== null) this.opts.onAction?.({ kind: "choose", token });
     this.pawns.forEach((p) => (p.mover.glow = 0));
     this.movable.clear();
     this.execute(colour, token, this.rolled);

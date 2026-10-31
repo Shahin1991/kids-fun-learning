@@ -3,7 +3,7 @@ import { addToyRoom } from "@/lib/toy3d/scenery";
 import { Spring } from "@/lib/toy3d/spring";
 import { ToyScene, type PickInfo } from "@/lib/toy3d/ToyScene";
 import { botMove, isFull, winnerOf, type Cell, type Mark } from "./tictactoe";
-import type { BoardEngine, BoardOptions, GameLevel } from "./types";
+import type { BoardEngine, BoardOptions, GameLevel, Side } from "./types";
 
 const SPACING = 2.4;
 const REST_Y = 0.5;
@@ -41,6 +41,14 @@ export class TicTacToeEngine extends ToyScene implements BoardEngine {
   private ghostO: THREE.Group;
   private ghostCell = -1;
   private friend: boolean;
+  /** Two-device play: the side this device plays */
+  private seat: Side | null = null;
+  /** Who starts this game, when two devices agreed on it */
+  private firstSide: Side | null = null;
+  /** Moves from the other device (or a catch-up replay) waiting for their turn */
+  private queue: { cell: number; by: Side }[] = [];
+  /** Catching up: pieces appear without the drop */
+  private fast = false;
   private line: THREE.Mesh | null = null;
   private lineT = 0;
   private lineMat = new THREE.MeshStandardMaterial({ color: 0xffd93d, emissive: 0xffb400, emissiveIntensity: 0.9, roughness: 0.3 });
@@ -86,8 +94,32 @@ export class TicTacToeEngine extends ToyScene implements BoardEngine {
     this.newGame();
   }
 
-  newGame() {
+  setSeat(seat: Side | null) {
+    this.seat = seat;
+    if (seat) this.friend = true;
+  }
+
+  remoteMove(cell: number, by: Side) {
+    this.queue.push({ cell, by });
+    this.drain();
+  }
+
+  /** Plays the next queued move once it is that side's turn. */
+  private drain() {
+    while (this.queue.length && this.turn === this.queue[0].by) {
+      const { cell, by } = this.queue.shift()!;
+      if (this.board[cell]) continue;
+      this.fast = this.queue.length > 0;
+      this.place(cell, by);
+      return;
+    }
+    this.fast = false;
+  }
+
+  newGame(first?: Side) {
     clearTimeout(this.botTimer);
+    this.firstSide = first ?? null;
+    this.queue = [];
     this.pieces.forEach((p) => p && this.leaving.push(p));
     this.pieces = Array(9).fill(null);
     this.board = Array(9).fill(null);
@@ -106,6 +138,7 @@ export class TicTacToeEngine extends ToyScene implements BoardEngine {
 
   /** Oops: take back your last move (and Robo's answer to it). Only while it is your turn. With a friend, just the last move. */
   undo() {
+    if (this.seat) return;
     if (this.friend) {
       const e = this.humanTurn() ? this.history.pop() : undefined;
       if (!e) return;
@@ -134,11 +167,12 @@ export class TicTacToeEngine extends ToyScene implements BoardEngine {
   }
 
   private emitUndo() {
-    this.opts.onUndoable?.(this.friend ? this.humanTurn() && this.history.length > 0 : this.turn === "player" && this.history.some((h) => h.by === "player"));
+    this.opts.onUndoable?.(this.seat ? false : this.friend ? this.humanTurn() && this.history.length > 0 : this.turn === "player" && this.history.some((h) => h.by === "player"));
   }
 
-  /** A person is choosing a square: always on "player", and on "bot" too when a friend plays O. */
+  /** A person on this device is choosing a square: "player", "bot" too when a friend plays O, and only their own side with two devices. */
   private humanTurn() {
+    if (this.seat) return this.turn === this.seat;
     return this.turn === "player" || (this.friend && this.turn === "bot");
   }
 
@@ -195,7 +229,7 @@ export class TicTacToeEngine extends ToyScene implements BoardEngine {
 
   // ---- flow ----
   private beginTurn() {
-    const botStarts = this.games % 2 === 1;
+    const botStarts = this.firstSide ? this.firstSide === "bot" : this.games % 2 === 1;
     if (this.board.every((c) => c === null) && botStarts) {
       this.turn = "bot";
       this.opts.onStatus?.("bot");
@@ -204,6 +238,7 @@ export class TicTacToeEngine extends ToyScene implements BoardEngine {
       this.turn = "player";
       this.opts.onStatus?.("player");
     }
+    this.drain();
   }
 
   private scheduleBot() {
@@ -219,7 +254,8 @@ export class TicTacToeEngine extends ToyScene implements BoardEngine {
 
   private tryPlace(cell: number) {
     if (!this.humanTurn() || this.board[cell]) return;
-    this.place(cell, this.turn as "player" | "bot");
+    this.place(cell, this.turn as Side);
+    if (this.seat) this.opts.onLocalMove?.(cell);
   }
 
   private place(cell: number, by: "player" | "bot") {
@@ -233,7 +269,7 @@ export class TicTacToeEngine extends ToyScene implements BoardEngine {
     const group = this.makePiece(mark);
     group.position.set(cellX(cell), 7, cellZ(cell));
     this.stage.scene.add(group);
-    this.pieces[cell] = { group, mark, cell, y: this.reduced ? REST_Y : 7, vy: 0, landed: false, squash: new Spring(0, 0, 240, 9), born: this.time, party: -1, vanish: 0 };
+    this.pieces[cell] = { group, mark, cell, y: this.reduced || this.fast ? REST_Y : 7, vy: 0, landed: false, squash: new Spring(0, 0, 240, 9), born: this.time, party: -1, vanish: 0 };
     this.pending = { cell, by };
   }
 
@@ -254,6 +290,7 @@ export class TicTacToeEngine extends ToyScene implements BoardEngine {
       this.opts.onStatus?.("player");
       this.emitUndo();
     }
+    this.drain();
   }
 
   private finish(kind: "win" | "lose" | "draw", line?: number[]) {

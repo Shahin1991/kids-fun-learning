@@ -15,7 +15,7 @@ These are worth keeping as the house rules for every new game:
   - `PickRound` explains a wrong pick and makes the right answer glow after two misses.
   - `ChoiceQuiz` repeats the question after 9 seconds of silence, because young children forget it.
 - **Rewards for effort, not speed.** No learning game has a countdown or a leaderboard, and stars come from finishing, not from being fast.
-- **Privacy.** The app works fully offline and makes no network calls, so there is no tracking and no ads (the only external link is the Twemoji credit in the parent area). Progress stays on the device.
+- **Privacy.** The app works fully offline and makes no network calls, so there is no tracking and no ads (the only external link is the Twemoji credit in the parent area). Progress stays on the device. The one exception, added later, is two-device play: it is off until a parent turns it on, and then sends only game moves through the family's own relay.
 - **Inclusive details.**
   - Bead Builder uses colour *and* shape, so colour-blind children can play.
   - Lunchbox and Juice Stand use a range of names (Riya, Omar, Zara…), and food and stories follow CBSE.

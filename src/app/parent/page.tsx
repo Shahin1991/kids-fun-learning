@@ -11,6 +11,7 @@ import { PageContainer } from "@/components/PageContainer";
 import { MODULES } from "@/data/modules";
 import { audioManager } from "@/lib/audio/AudioManager";
 import { normalizeVoice, SPEED_OPTIONS, STYLE_OPTIONS, VOICE_SAMPLE, type VoicePrefs } from "@/lib/audio/voice";
+import { relayConfigured } from "@/lib/multiplayer/RemoteSession";
 import { bestMovesOf, bestScoreOf, getAllProgress } from "@/lib/progress/progress";
 import { getAllStars } from "@/lib/rewards/RewardManager";
 import type { AppSettings, ProgressRecord } from "@/lib/storage/db";
@@ -93,6 +94,10 @@ export default function ParentDashboard() {
     audioManager.setVoiceEnabled(voiceEnabled);
     setSettings(await updateSettings({ voiceEnabled }));
     if (voiceEnabled) audioManager.speak(VOICE_SAMPLE, normalizeVoice(settings.voice));
+  };
+
+  const setOnlinePlay = async (onlinePlay: boolean) => {
+    setSettings(await updateSettings({ onlinePlay }));
   };
 
   const setTimer = async (timerMinutes: number | null) => {
@@ -197,6 +202,18 @@ export default function ParentDashboard() {
         </label>
         <Button variant="ghost" onClick={() => audioManager.speak(VOICE_SAMPLE, normalizeVoice(settings.voice))}>🔊 Test voice</Button>
       </Card>
+
+      {relayConfigured() && (
+        <Card>
+          <h2 className="mb-2 text-2xl font-bold">Play with another device</h2>
+          <p className="mb-2 text-sm">Lets two children play Tic Tac Toe, Connect 4, Snakes &amp; Ladders, Ludo and Uno on two phones or tablets. One device shows four pictures, and the other taps the same four to join. Only the game moves pass through your own relay server; no names, messages or progress are sent, and nothing is stored.</p>
+          <div className="flex flex-wrap gap-2">
+            {([[false, "Off"], [true, "On"]] as const).map(([v, label]) => (
+              <Button key={label} variant={(settings.onlinePlay ?? false) === v ? "primary" : "ghost"} onClick={() => setOnlinePlay(v)}>{label}</Button>
+            ))}
+          </div>
+        </Card>
+      )}
 
       <Card>
         <h2 className="mb-2 text-2xl font-bold">Play timer</h2>

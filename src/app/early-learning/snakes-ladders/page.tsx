@@ -7,6 +7,7 @@ export default function SnakesLaddersPage() {
     <DiceGameShell
       title="Snakes & Ladders"
       moduleId="snakes-ladders"
+      sides={["🟠", "🔵"]}
       make={async (container, opts) => {
         const { SnakesLaddersEngine } = await import("@/lib/board-games/SnakesLaddersEngine");
         return new SnakesLaddersEngine(container, opts);

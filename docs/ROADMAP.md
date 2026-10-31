@@ -37,7 +37,7 @@ Cross-cutting UX to-dos:
 
 ## Board and card games: follow-ups
 - Pass-and-play for Tic Tac Toe and Connect 4 (done for Snakes & Ladders, Ludo, Uno and Math Racer).
-- Online two-device play (needs a room code and either WebRTC with a signalling step or a small relay server; game moves are tiny, so only the matchmaking needs a service).
+- Two-device play, phase 1 built (November 2026): Tic Tac Toe, Connect 4, Snakes & Ladders, Ludo and Uno can be played on two phones or tablets. One device shows four pictures, the other taps them to join; for a friend far away, a parent sends an invite link instead (a ten-character room, too many to guess). Moves pass through a small relay you host (`relay/`, a Cloudflare Worker with one Durable Object per room, storing nothing), and both devices run the same rules on the same moves; Uno shares a seeded deck. It is off until a parent turns on "Play with another device", and hidden unless `NEXT_PUBLIC_RELAY_URL` is set at build time. Phase 2: Math Racer (send each player's progress) and the physics sports (Carrom, Snooker, Darts, Archery: the shooting device sends the shot's angle and power, then the resting positions so the other device can snap to them).
 - Uno: "UNO!" call button for older kids (currently shouted automatically), stacking +2/+4, and a house-rules switch.
 - Ludo: optional rules (safe-square blocks, three sixes forfeit) behind a "classic rules" toggle.
 - Snakes & Ladders: choose board themes; read the square number aloud as the pawn hops.

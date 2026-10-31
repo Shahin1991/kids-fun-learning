@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { botAction, buildDeck, canPlay, drawCards, drawOne, newGame, passTurn, playable, playCard, top, type Card, type UnoState } from "./uno";
+import { rng } from "@/lib/random";
+import { applyUnoMove, botAction, buildDeck, canPlay, drawCards, drawOne, newGame, newSharedGame, passTurn, playable, playCard, top, type Card, type UnoMove, type UnoState } from "./uno";
 
 const card = (id: number, colour: Card["colour"], kind: Card["kind"]): Card => ({ id, colour, kind });
 const base = (over: Partial<UnoState> = {}): UnoState => ({
@@ -105,3 +106,38 @@ describe("uno with nothing left to draw", () => {
     expect(d.state.drew).toBeNull();
   });
 });
+
+describe("uno on two devices", () => {
+  it("stays identical when both devices apply the same moves with the same seed", () => {
+    for (let g = 0; g < 20; g++) {
+      const seed = 1000 + g;
+      const randA = rng(seed);
+      const randB = rng(seed);
+      let a = newSharedGame(2, g % 2, randA);
+      let b = newSharedGame(2, g % 2, randB);
+      expect(b).toEqual(a);
+      // Device A decides each move (as either player would), B only replays it
+      const pick = rng(seed * 7);
+      for (let turn = 0; turn < 400 && a.winner === null; turn++) {
+        const p = a.turn;
+        const options = playable(a, p).filter((c) => a.drew === null || c.id === a.drew);
+        let m: UnoMove;
+        if (options.length) {
+          const c = options[Math.floor(pick() * options.length)];
+          m = { kind: "play", cardId: c.id, colour: c.colour ? undefined : "green" };
+        } else m = a.drew === null ? { kind: "draw" } : { kind: "pass" };
+        a = applyUnoMove(a, p, m, randA);
+        b = applyUnoMove(b, p, m, randB);
+        expect(b).toEqual(a);
+      }
+    }
+  });
+
+  it("ignores a move out of turn or with a card the player doesn't have", () => {
+    const s = base();
+    const r = rng(1);
+    expect(applyUnoMove(s, 1, { kind: "draw" }, r)).toBe(s);
+    expect(applyUnoMove(s, 0, { kind: "play", cardId: 4 }, r)).toBe(s);
+  });
+});
+

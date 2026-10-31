@@ -3,11 +3,14 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChipRow, GameSettings } from "@/components/board-games/GameSettings";
+import { RemoteLobby } from "@/components/multiplayer/RemoteLobby";
+import { useOnlinePlayAllowed, useRemoteGame } from "@/components/multiplayer/useRemoteGame";
 import { useAppReducedMotion } from "@/components/ReducedMotionProvider";
 import { audioManager } from "@/lib/audio/AudioManager";
-import { clampHumans, seatLabel } from "@/lib/board-games/seats";
+import { clampHumans, seatLabelFor } from "@/lib/board-games/seats";
 import { finishActivity } from "@/lib/activity";
-import { botAction, canPlay, COLOURS, drawOne, isWild, newGame, passTurn, playable, playCard, top, type Card, type Colour, type Level, type UnoState } from "@/lib/board-games/uno";
+import { rng } from "@/lib/random";
+import { applyUnoMove, botAction, canPlay, COLOURS, drawOne, isWild, newGame, newSharedGame, passTurn, playable, playCard, top, unoMoveFits, type Card, type Colour, type Level, type UnoMove, type UnoState } from "@/lib/board-games/uno";
 
 const HEX: Record<Colour, string> = { red: "#ef4444", yellow: "#facc15", green: "#22c55e", blue: "#3b82f6" };
 const LEVELS: { id: Level; icon: string; label: string }[] = [
@@ -66,7 +69,8 @@ function Confetti() {
 
 /**
  * Uno for 2-4 seats. The first `humans` seats are people sharing the device (their cards stay hidden behind a
- * "pass the device" curtain between turns), the rest are robots.
+ * "pass the device" curtain between turns), the rest are robots. Two children can also play on two devices:
+ * each sees only their own hand, and both run the same seeded deck on the same moves.
  */
 export function UnoGame() {
   const reduced = useAppReducedMotion();
@@ -75,6 +79,15 @@ export function UnoGame() {
   const [level, setLevel] = useState<Level>("easy");
   const [game, setGame] = useState(0);
   const [state, setState] = useState<UnoState>(() => newGame(2));
+  /** The game as of the last move, read by moves that arrive between renders (the other device's) */
+  const stateRef = useRef(state);
+  /** Shuffling and drawing: the round's shared seed with two devices, otherwise Math.random */
+  const randRef = useRef<() => number>(Math.random);
+  /** Two-device play: the lobby is open or a game is on */
+  const [remoteOn, setRemoteOn] = useState(false);
+  /** Two-device play: the seat this device plays */
+  const [localSeat, setLocalSeat] = useState<number | null>(null);
+  const onlineAllowed = useOnlinePlayAllowed();
   const [message, setMessage] = useState("Your turn! Match the colour or the number 👆");
   const [picking, setPicking] = useState<number | null>(null);
   const [flash, setFlash] = useState<{ player: number; n: number } | null>(null);
@@ -85,8 +98,12 @@ export function UnoGame() {
   const [revealed, setRevealed] = useState(true);
   const rewarded = useRef(false);
 
-  const label = useCallback((p: number) => seatLabel(p, humans), [humans]);
-  const name = useCallback((p: number) => seatLabel(p, humans).name, [humans]);
+  const label = useCallback((p: number) => seatLabelFor(p, humans, localSeat), [humans, localSeat]);
+  const name = useCallback((p: number) => seatLabelFor(p, humans, localSeat).name, [humans, localSeat]);
+  const commit = useCallback((s: UnoState) => {
+    stateRef.current = s;
+    setState(s);
+  }, []);
   const say = useCallback((m: string, speak = false) => {
     setMessage(m);
     if (speak) audioManager.speak(stripEmoji(m));
@@ -98,25 +115,30 @@ export function UnoGame() {
     setHumans(h);
     setLevel(lv);
     setGame((g) => g + 1);
-    setState(newGame(seats));
+    randRef.current = Math.random;
+    setLocalSeat(null);
+    commit(newGame(seats));
     setPicking(null);
     setSeat(0);
     setRevealed(h === 1);
     setMessage(h === 1 ? "Your turn! Match the colour or the number 👆" : "Player 1 goes first!");
     rewarded.current = false;
     setLast({ player: 0, id: -1 });
-  }, []);
+  }, [commit]);
 
   const apply = useCallback(
     (p: number, cardId: number, colour?: Colour) => {
-      const card = state.hands[p].find((c) => c.id === cardId)!;
-      const r = playCard(state, p, cardId, colour);
+      const s = stateRef.current;
+      const card = s.hands[p].find((c) => c.id === cardId)!;
+      const r = playCard(s, p, cardId, colour, randRef.current);
       setLast({ player: p, id: cardId });
       audioManager.playNote(card.colour ? COLOURS.indexOf(card.colour) * 2 + 1 : 8);
-      setState(r.state);
+      commit(r.state);
       const bits: string[] = [`${name(p)} played ${cardLabel(card)}`];
-      if (r.effect.penalised) bits.push(`${name(r.effect.penalised.player)} picks up ${r.effect.penalised.count}!`);
-      else if (r.effect.skipped !== null) bits.push(`${name(r.effect.skipped)} loses a turn!`);
+      // "You pick up 2!" but "Robo picks up 2!"
+      const verb = (who: number, v: string) => `${name(who)} ${label(who).you ? v : `${v}s`}`;
+      if (r.effect.penalised) bits.push(`${verb(r.effect.penalised.player, "pick")} up ${r.effect.penalised.count}!`);
+      else if (r.effect.skipped !== null) bits.push(`${verb(r.effect.skipped, "lose")} a turn!`);
       if (r.effect.reversed && !r.effect.skipped) bits.push("Direction changes! 🔄");
       if (isWild(card) && colour) bits.push(`Colour is now ${colour}`);
       const left = r.state.hands[p].length;
@@ -127,20 +149,72 @@ export function UnoGame() {
         audioManager.speak(w.you ? "You won! Hooray!" : `${w.name} won!`);
         if (w.human && !rewarded.current) {
           rewarded.current = true;
-          void finishActivity("uno", { score: 1, variant: `${total}p${humans}h-${level}` });
+          void finishActivity("uno", { score: 1, variant: localSeat !== null ? "remote" : `${total}p${humans}h-${level}` });
         }
         return;
       }
       if (left === 1) {
-        bits.push(`${name(p)} shouts UNO! 📣`);
+        bits.push(`${verb(p, "shout")} UNO! 📣`);
         audioManager.speak("Uno!");
         setFlash({ player: p, n: Date.now() });
       }
-      if (humans === 1 && r.state.turn === 0) bits.push("Your turn!");
+      if ((humans === 1 || localSeat !== null) && r.state.turn === (localSeat ?? 0)) bits.push("Your turn!");
+      else if (localSeat !== null) bits.push(`Waiting for ${name(r.state.turn)}… ⏳`);
       setMessage(bits.join(" · "));
     },
-    [state, name, label, humans, total, level],
+    [name, label, humans, total, level, localSeat, commit],
   );
+
+  // ---- two devices ----
+  const remote = useRemoteGame<UnoMove, null>(
+    {
+      game: "uno",
+      config: () => null,
+      // A new round, or catching up: deal from the shared seed and replay every move quietly
+      onReset: (round, moves, mySeat) => {
+        randRef.current = rng(round.seed);
+        let s = newSharedGame(2, round.first, randRef.current);
+        for (const p of moves) s = applyUnoMove(s, p.by, p.move, randRef.current);
+        setRemoteOn(true);
+        setTotal(2);
+        setHumans(2);
+        setLocalSeat(mySeat);
+        setSeat(mySeat);
+        setRevealed(true);
+        setPicking(null);
+        setGame((g) => g + 1);
+        setLast({ player: mySeat, id: -1 });
+        rewarded.current = s.winner !== null;
+        commit(s);
+        setMessage(s.turn === mySeat ? "Your turn! Match the colour or the number 👆" : `Waiting for ${seatLabelFor(s.turn, 2, mySeat).name}… ⏳`);
+      },
+      onMove: ({ by, move }) => {
+        const s = stateRef.current;
+        if (!unoMoveFits(s, by, move)) return;
+        if (move.kind === "play") apply(by, move.cardId, move.colour);
+        else if (move.kind === "draw") {
+          commit(drawOne(s, by, randRef.current).state);
+          audioManager.playNote(0);
+          setMessage(`${name(by)} picks up a card`);
+        } else {
+          const next = passTurn(s);
+          commit(next);
+          setMessage(next.turn === localSeat ? "Your turn! Match the colour or the number 👆" : `${name(by)} passes`);
+          if (next.turn === localSeat) audioManager.speak("Your turn!");
+        }
+      },
+      onLinkJoin: () => setRemoteOn(true),
+    },
+    onlineAllowed,
+  );
+  /** This device's own move, told to the other device */
+  const send = (m: UnoMove) => {
+    if (localSeat !== null) remote.move(m);
+  };
+  const leaveRemote = () => {
+    setRemoteOn(false);
+    start(2, 1, level);
+  };
 
   // Robots take their turns after a short, readable pause.
   useEffect(() => {
@@ -151,21 +225,22 @@ export function UnoGame() {
       if (a.type === "play") apply(p, a.cardId, a.colour);
       else if (a.type === "draw") {
         const d = drawOne(state, p);
-        setState(d.state);
+        commit(d.state);
         audioManager.playNote(0);
         setMessage(d.card ? `${name(p)} picks up a card` : `No cards left to pick up, so ${name(p)} passes`);
       } else {
-        setState(passTurn(state));
+        commit(passTurn(state));
         setMessage(`${name(p)} passes`);
       }
     }, reduced ? 300 : 1100);
     return () => clearTimeout(t);
-  }, [state, level, picking, apply, name, reduced, humans]);
+  }, [state, level, picking, apply, name, reduced, humans, commit]);
 
   const humanTurn = state.winner === null && state.turn < humans;
   // With two people, a hand is only shown to the person whose turn it is, after they confirm it is them.
-  const needCurtain = humans > 1 && humanTurn && !(revealed && seat === state.turn);
-  const shown = humans === 1 || (revealed && seat === state.turn);
+  // On two devices each child holds their own hand, so it is always on show and never needs the curtain.
+  const needCurtain = humans > 1 && localSeat === null && humanTurn && !(revealed && seat === state.turn);
+  const shown = humans === 1 || localSeat !== null || (revealed && seat === state.turn);
   const hand = state.hands[seat];
   const mine = useMemo(() => [...hand].sort((a, b) => ORDER[a.colour ?? "wild"] - ORDER[b.colour ?? "wild"] || a.kind.localeCompare(b.kind)), [hand]);
   const canNow = useMemo(() => new Set(playable(state, seat).filter((c) => state.drew === null || c.id === state.drew).map((c) => c.id)), [state, seat]);
@@ -179,11 +254,12 @@ export function UnoGame() {
     const c = state.hands[state.turn].find((x) => x.id === state.drew);
     if (c && canPlay(c, state)) return;
     const t = setTimeout(() => {
-      setState((s) => passTurn(s));
+      commit(passTurn(stateRef.current));
+      if (localSeat !== null) remote.move({ kind: "pass" });
       setMessage("No match, so we pass. Next player!");
     }, 1100);
     return () => clearTimeout(t);
-  }, [myTurn, state]);
+  }, [myTurn, state, commit, localSeat, remote]);
 
   const tapCard = (c: Card) => {
     if (!myTurn) return;
@@ -194,7 +270,10 @@ export function UnoGame() {
       return;
     }
     if (isWild(c)) setPicking(c.id);
-    else apply(seat, c.id);
+    else {
+      apply(seat, c.id);
+      send({ kind: "play", cardId: c.id });
+    }
   };
 
   const draw = () => {
@@ -202,8 +281,9 @@ export function UnoGame() {
       if (myTurn) say(canNow.size ? "You have a card to play! Look for the glowing ones ✨" : "", canNow.size > 0);
       return;
     }
-    const d = drawOne(state, seat);
-    setState(d.state);
+    const d = drawOne(stateRef.current, seat, randRef.current);
+    commit(d.state);
+    send({ kind: "draw" });
     audioManager.playNote(2);
     if (!d.card) say("No cards left to pick up, so we pass. Next player!", true);
     else say(d.canPlayIt ? "You picked up a card you can play! Play it or keep it 👇" : "You picked up a card. No match this time", true);
@@ -227,27 +307,44 @@ export function UnoGame() {
         <GameSettings title="Game settings">
           {(close) => (
             <>
-              <ChipRow
+              <ChipRow<number | "remote">
                 label="Who is playing?"
-                value={humans}
+                value={remoteOn ? "remote" : humans}
                 options={[
                   { id: 1, text: "🧒 1 person", aria: "One person plays against robots" },
                   { id: 2, text: "🧒🧒 2 people", aria: "Two people share the device" },
+                  ...(onlineAllowed || remoteOn ? [{ id: "remote" as const, text: "📱 2 devices", aria: "Play with a friend on another device" }] : []),
                 ]}
                 onPick={(h) => {
-                  start(total, h, level);
+                  if (h === "remote") setRemoteOn(true);
+                  else {
+                    if (remoteOn) {
+                      remote.leave();
+                      setRemoteOn(false);
+                    }
+                    start(remoteOn ? 2 : total, h, level);
+                  }
                   close();
                 }}
               />
-              <ChipRow label="How many seats?" value={total} options={[2, 3, 4].map((n) => ({ id: n, text: `👥 ${n}`, aria: `${n} players` }))} onPick={(n) => { start(n, humans, level); close(); }} />
-              <ChipRow label="How clever are the robots?" value={level} options={LEVELS.map((l) => ({ id: l.id, text: `${l.icon} ${l.label}` }))} onPick={(l) => { start(total, humans, l); close(); }} />
+              {!remoteOn && <ChipRow label="How many seats?" value={total} options={[2, 3, 4].map((n) => ({ id: n, text: `👥 ${n}`, aria: `${n} players` }))} onPick={(n) => { start(n, humans, level); close(); }} />}
+              {!remoteOn && <ChipRow label="How clever are the robots?" value={level} options={LEVELS.map((l) => ({ id: l.id, text: `${l.icon} ${l.label}` }))} onPick={(l) => { start(total, humans, l); close(); }} />}
             </>
           )}
         </GameSettings>
-        <button type="button" onClick={() => start(total, humans, level)} className={`min-h-14 rounded-2xl px-5 text-xl font-bold text-ink shadow-md active:scale-95 ${done ? "animate-bounce bg-kid-green" : "bg-kid-yellow"}`}>
+        <button
+          type="button"
+          onClick={() => (remoteOn ? remote.rematch() : start(total, humans, level))}
+          disabled={remoteOn && remote.info.phase !== "playing"}
+          className={`min-h-14 rounded-2xl px-5 text-xl font-bold text-ink shadow-md active:scale-95 disabled:opacity-35 ${done ? "animate-bounce bg-kid-green" : "bg-kid-yellow"}`}
+        >
           🔄 {done ? "Play again" : "New game"}
         </button>
-        <span className="rounded-2xl bg-surface px-3 py-3 text-lg font-bold shadow" aria-label={`${LEVELS.find((l) => l.id === level)?.label} level`}>{LEVELS.find((l) => l.id === level)?.icon}</span>
+        {localSeat !== null ? (
+          <span className="rounded-2xl bg-surface px-3 py-3 text-lg font-bold shadow" aria-label={`Playing on two devices as Player ${localSeat + 1}`}>📱 {label(localSeat).emoji}</span>
+        ) : (
+          <span className="rounded-2xl bg-surface px-3 py-3 text-lg font-bold shadow" aria-label={`${LEVELS.find((l) => l.id === level)?.label} level`}>{LEVELS.find((l) => l.id === level)?.icon}</span>
+        )}
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 rounded-[1.5rem] bg-gradient-to-b from-emerald-600 to-emerald-800 p-2 shadow-inner sm:gap-3 sm:rounded-[2rem] sm:p-3" key={game}>
@@ -317,7 +414,7 @@ export function UnoGame() {
           <div className={`flex w-full items-center justify-center gap-2 ${myTurn ? "" : "opacity-90"}`}>
             <span className={`rounded-full px-3 py-1 text-lg font-extrabold ${myTurn ? "bg-yellow-300 text-ink" : "bg-black/20 text-white"}`}>{me.emoji} {me.name} · {hand.length}</span>
             {drewCard && canPlay(drewCard, state) && myTurn && (
-              <button type="button" onClick={() => { setState((s) => passTurn(s)); say("You kept it. Next player!"); }} className="min-h-12 rounded-2xl bg-white px-4 text-lg font-bold text-ink shadow active:scale-95">
+              <button type="button" onClick={() => { commit(passTurn(stateRef.current)); send({ kind: "pass" }); say("You kept it. Next player!"); }} className="min-h-12 rounded-2xl bg-white px-4 text-lg font-bold text-ink shadow active:scale-95">
                 Keep it ⏭️
               </button>
             )}
@@ -389,6 +486,7 @@ export function UnoGame() {
                       const id = picking;
                       setPicking(null);
                       apply(seat, id, c);
+                      send({ kind: "play", cardId: id, colour: c });
                     }}
                     className="h-24 w-24 rounded-3xl border-4 border-white shadow-lg active:scale-90"
                     style={{ background: HEX[c] }}
@@ -399,6 +497,7 @@ export function UnoGame() {
           </motion.div>
         )}
       </AnimatePresence>
+      {remoteOn && <RemoteLobby info={remote.info} sides={["🐯", "🐼"]} onHost={remote.host} onInvite={remote.invite} onJoin={remote.join} onLeave={remote.leave} onClose={leaveRemote} onRetry={remote.reset} />}
     </div>
   );
 }
