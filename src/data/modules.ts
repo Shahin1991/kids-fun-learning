@@ -105,6 +105,11 @@ export const MODULES: LearningModule[] = [
   { id: "space-impact", title: "Space Impact", ageGroup: "others", route: "/others/space-impact", icon: "🚀", colorToken: "kid-blue", description: "Shoot your way through space" },
   { id: "city-bloxx", title: "City Bloxx", ageGroup: "others", route: "/others/city-bloxx", icon: "🏙️", colorToken: "kid-orange", description: "Stack buildings to build a city" },
   { id: "apex-highway", title: "Apex Highway", ageGroup: "others", route: "/others/apex-highway", icon: "🚗", colorToken: "kid-red", description: "Endless 3D highway driving" },
+  { id: "fruit-merge", title: "Fruit Merge", ageGroup: "others", route: "/others/fruit-merge", icon: "🍉", colorToken: "kid-green", description: "Drop fruit; two the same squash into a bigger one" },
+  { id: "nuts-bolts", title: "Nuts & Bolts", ageGroup: "others", route: "/others/nuts-bolts", icon: "🔩", colorToken: "kid-orange", description: "Screw the coloured nuts onto bolts, one colour each" },
+  { id: "color-blocks", title: "Colour Blocks", ageGroup: "others", route: "/others/color-blocks", icon: "🟦", colorToken: "kid-blue", description: "Fit the blocks and fill rows to make them pop" },
+  { id: "water-sort", title: "Water Sort", ageGroup: "others", route: "/others/water-sort", icon: "🧪", colorToken: "kid-purple", description: "Pour the colours until every tube is one colour" },
+  { id: "color-connect", title: "Colour Connect", ageGroup: "others", route: "/others/color-connect", icon: "🌈", colorToken: "kid-red", description: "Join each pair of dots without crossing lines" },
 ];
 
 export function getModuleById(id: string): LearningModule | undefined {
