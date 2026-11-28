@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The app is a static export (next.config.ts output: "export"), so the Worker only serves the files in out/.
+  // Deploy with npm run deploy (next build, stamp the service worker, then wrangler deploy).
+  "name": "kids-learning-hub",
+  "compatibility_date": "2026-10-30",
+  "assets": {
+    "directory": "./out",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "observability": {
+    "enabled": true
+  }
+}
