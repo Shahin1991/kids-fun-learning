@@ -193,7 +193,7 @@ export default function ParentDashboard() {
             value={normalizeVoice(settings.voice).voiceName ?? ""}
             onChange={(e) => setVoice({ voiceName: e.target.value || null })}
           >
-            <option value="">Best available (automatic)</option>
+            <option value="">App voice (automatic)</option>
             {voices.map((v) => (
               <option key={v.name} value={v.name}>{v.name} ({v.lang})</option>
             ))}
@@ -201,6 +201,7 @@ export default function ParentDashboard() {
           {voices.length === 0 && <span className="text-sm opacity-70">This device has not listed its voices yet; the best one is chosen automatically.</span>}
         </label>
         <Button variant="ghost" onClick={() => audioManager.speak(VOICE_SAMPLE, normalizeVoice(settings.voice))}>🔊 Test voice</Button>
+        <p className="mt-2 text-sm opacity-70">The app&apos;s voice is computer-generated. Lines without a recording, and any other style or voice chosen here, use this device&apos;s own voice.</p>
       </Card>
 
       {relayConfigured() && (

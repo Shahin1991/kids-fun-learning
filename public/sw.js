@@ -2,6 +2,9 @@
 const VERSION = "__BUILD_ID__";
 const CACHE = `kids-hub-${VERSION}`;
 const PRECACHE = ["/offline", ...__PRECACHE__];
+// Voice clips are saved as they play and kept across builds: a clip's name changes with its words.
+// Its own prefix, so activate() below doesn't delete it. Rename it if clips are ever re-recorded under the same names.
+const VOICE_CACHE = "kids-voice-v1";
 
 self.addEventListener("install", (event) => {
   // One missing file must not fail the whole install, so each URL is cached on its own.
@@ -21,10 +24,11 @@ self.addEventListener("message", (event) => {
   if (event.data === "SKIP_WAITING") self.skipWaiting();
 });
 
-const put = (req, res) => {
-  if (!res.ok || res.type === "opaque") return;
+const put = (req, res, name = CACHE) => {
+  // Only whole responses can be cached (not 206 partial ones)
+  if (res.status !== 200 || res.type === "opaque") return;
   const copy = res.clone();
-  caches.open(CACHE).then((c) => c.put(req, copy));
+  caches.open(name).then((c) => c.put(req, copy));
 };
 
 self.addEventListener("fetch", (event) => {
@@ -49,6 +53,20 @@ self.addEventListener("fetch", (event) => {
             (await caches.match("/offline"))
           );
         }),
+    );
+    return;
+  }
+
+  if (url.pathname.startsWith("/voice/")) {
+    event.respondWith(
+      caches.match(req).then(
+        (hit) =>
+          hit ||
+          fetch(req).then((res) => {
+            put(req, res, VOICE_CACHE);
+            return res;
+          }),
+      ),
     );
     return;
   }

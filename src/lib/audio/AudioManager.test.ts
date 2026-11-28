@@ -13,6 +13,34 @@ class FakeUtterance {
   constructor(public text: string) {}
 }
 
+vi.mock("./clip-manifest.json", () => ({ default: { voice: "Justin", clips: { "Tap the apple.": "apple", "Good job!": "good" } } }));
+
+/** A stand-in for Howler: records the clips played; URLs in `broken` fail to load. */
+const howls = vi.hoisted(() => ({ played: [] as string[], broken: false }));
+vi.mock("howler", () => ({
+  Howler: {},
+  Howl: class {
+    private handlers: Record<string, () => void> = {};
+    constructor(private opts: { src: string[] }) {}
+    once(e: string, fn: () => void) {
+      this.handlers[e] = fn;
+    }
+    off(e: string) {
+      delete this.handlers[e];
+    }
+    play() {
+      howls.played.push(this.opts.src[0]);
+      if (howls.broken) return void setTimeout(() => this.handlers.loaderror?.(), 10);
+      setTimeout(() => this.handlers.play?.(), 10);
+      setTimeout(() => this.handlers.end?.(), 600);
+    }
+    stop() {
+      this.handlers = {};
+    }
+    unload() {}
+  },
+}));
+
 const EN_VOICES = [
   { name: "Ava (Premium)", lang: "en-US" },
   { name: "Samantha", lang: "en-US" },
@@ -38,9 +66,9 @@ function fakeSynth(silent: string[], voices = EN_VOICES) {
   return { synth, spoken };
 }
 
-async function setup(silent: string[], voices = EN_VOICES) {
+async function setup(silent: string[], voices = EN_VOICES, pathname = "/") {
   const { synth, spoken } = fakeSynth(silent, voices);
-  vi.stubGlobal("window", { speechSynthesis: synth });
+  vi.stubGlobal("window", { speechSynthesis: synth, location: { pathname } });
   vi.stubGlobal("document", { visibilityState: "visible" });
   vi.stubGlobal("SpeechSynthesisUtterance", FakeUtterance);
   vi.resetModules();
@@ -106,5 +134,60 @@ describe("speech voice fallback", () => {
       { text: "ka say kabootar", voice: "Ava (Premium)" },
     ]);
     expect(audioManager.hasVoiceFor("hi")).toBe(false);
+  });
+});
+
+describe("voice clips", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    howls.played.length = 0;
+    howls.broken = false;
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("plays each sentence's clip instead of the device voice, slower for toddlers", async () => {
+    const { audioManager, spoken } = await setup([], EN_VOICES, "/toddler/colors");
+    audioManager.speak("🍎 Tap the apple. Good job!");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(howls.played).toEqual(["/voice/80/apple.mp3", "/voice/80/good.mp3"]);
+    expect(spoken).toEqual([]);
+  });
+
+  it("uses the device voice for the whole line when any sentence has no clip", async () => {
+    const { audioManager, spoken } = await setup([]);
+    audioManager.speak("Good job! Ava.");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(howls.played).toEqual([]);
+    expect(spoken).toHaveLength(1);
+  });
+
+  it("uses the device voice when the parent picked one", async () => {
+    const { audioManager, spoken } = await setup([]);
+    audioManager.setVoicePrefs({ speed: "slow", style: "natural", voiceName: "Samantha" });
+    audioManager.speak("Good job!");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(howls.played).toEqual([]);
+    expect(spoken).toEqual([{ text: "Good job!", voice: "Samantha" }]);
+  });
+
+  it("falls back to the device voice when a clip can't load", async () => {
+    howls.broken = true;
+    const { audioManager, spoken } = await setup([]);
+    audioManager.speak("Good job!");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(spoken).toEqual([{ text: "Good job!", voice: "Ava (Premium)" }]);
+  });
+
+  it("stops the rest of a line", async () => {
+    const { audioManager, spoken } = await setup([]);
+    audioManager.speak("Tap the apple. Good job!");
+    await vi.advanceTimersByTimeAsync(300);
+    audioManager.stopSpeech();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(howls.played).toEqual(["/voice/90/apple.mp3"]);
+    expect(spoken).toEqual([]);
   });
 });

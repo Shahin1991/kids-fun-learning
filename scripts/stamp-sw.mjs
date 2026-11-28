@@ -1,5 +1,6 @@
 // Stamps out/sw.js with a build id and the full precache list, so every page works offline after the first visit:
 // every exported page (by its clean URL), its RSC payloads (client-side navigation), all of _next/static, the art and icons.
+// Voice clips are left out (too big to download up front); sw.js saves each one the first time it plays.
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, sep } from "node:path";
 

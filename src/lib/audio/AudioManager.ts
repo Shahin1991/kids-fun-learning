@@ -1,8 +1,16 @@
 import { Howl, Howler } from "howler";
+import clipManifest from "./clip-manifest.json";
+import { clipRate, clipSentences, clipUrls, type ClipManifest } from "./clips";
 import { tones, type SfxName } from "./tone-generator";
 import { chooseVoice, DEFAULT_VOICE, rankVoices, speechChunks, voicesForLang, VOICE_PITCH, VOICE_RATE, type VoicePrefs } from "./voice";
 
 type SoundName = "success" | "failure" | "reward";
+
+const CLIPS: ClipManifest = clipManifest;
+/** Pause between two sentence clips */
+const CLIP_GAP_MS = 220;
+/** A clip that hasn't started by now isn't going to (slow or no network): use the device voice */
+const CLIP_WAIT_MS = 4000;
 
 class AudioManager {
   private sounds = new Map<string, Howl>();
@@ -46,6 +54,10 @@ class AudioManager {
   private speechWatch: ReturnType<typeof setTimeout> | null = null;
   /** Bumped by every new line and every stop, so handlers from an older line do nothing. */
   private speechGen = 0;
+  private voiceClips = new Map<string, Howl>();
+  private clip: Howl | null = null;
+  private clipPlaying = false;
+  private clipTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Speed, style and device voice from the parent dashboard. */
   setVoicePrefs(prefs: VoicePrefs) {
@@ -140,6 +152,7 @@ class AudioManager {
   /** Stops any speech, e.g. when leaving a page or while the play timer's "Time is up" screen shows. */
   stopSpeech() {
     this.speechGen++;
+    this.stopClip();
     if (this.speakTimer) clearTimeout(this.speakTimer);
     if (this.speechWatch) clearTimeout(this.speechWatch);
     if (typeof window !== "undefined") window.speechSynthesis?.cancel();
@@ -147,9 +160,14 @@ class AudioManager {
 
   /** `prefs` overrides the saved voice settings (the dashboard's "Test voice" button). */
   speak(text: string, prefs?: VoicePrefs) {
-    if (!this.voiceEnabled || typeof window === "undefined" || !window.speechSynthesis) return;
-    const synth = window.speechSynthesis;
+    if (!this.voiceEnabled || typeof window === "undefined") return;
     const p = prefs ?? this.voicePrefs;
+    const rate = clipRate(p, window.location?.pathname ?? "");
+    const urls = rate && clipUrls(CLIPS, text, rate);
+    if (urls) return this.playClips(urls, text, p);
+    if (rate && process.env.NODE_ENV === "development") console.debug("[voice] no clip for:", text);
+    const synth = window.speechSynthesis;
+    if (!synth) return;
     const voice = prefs ? chooseVoice(synth.getVoices(), prefs.voiceName, this.silentVoices) : this.pickVoice(synth);
     this.say(synth, text, p, voice, () => this.speakWithDefaultVoice(text, p));
   }
@@ -163,7 +181,7 @@ class AudioManager {
     const synth = window.speechSynthesis;
     const until = Date.now() + maxWaitMs;
     const check = () => {
-      if (synth.speaking || synth.pending) {
+      if (this.clipPlaying || synth.speaking || synth.pending) {
         if (Date.now() < until) return void setTimeout(check, 300);
       }
       this.speak(text);
@@ -190,7 +208,56 @@ class AudioManager {
     this.say(synth, text, this.voicePrefs, voice, () => this.speak(fallback));
   }
 
+  /** Plays a line's sentence clips in turn; whatever can't be played is spoken by the device voice. */
+  private playClips(urls: string[], text: string, p: VoicePrefs) {
+    this.stopSpeech();
+    const gen = this.speechGen;
+    const sentences = clipSentences(text);
+    this.clipPlaying = true;
+    const play = (i: number) => {
+      if (gen !== this.speechGen) return;
+      let h = this.voiceClips.get(urls[i]);
+      if (!h) {
+        h = new Howl({ src: [urls[i]], format: ["mp3"] });
+        this.voiceClips.set(urls[i], h);
+      }
+      const clip = h;
+      // Drop handlers left from an earlier time this clip was played
+      for (const e of ["play", "end", "loaderror", "playerror"]) clip.off(e);
+      const fail = () => {
+        if (gen !== this.speechGen) return;
+        this.stopClip();
+        this.voiceClips.delete(urls[i]);
+        clip.unload();
+        const synth = window.speechSynthesis;
+        if (synth) this.say(synth, sentences.slice(i).join(" "), p, this.pickVoice(synth), () => this.speakWithDefaultVoice(text, p));
+      };
+      clip.once("play", () => {
+        if (gen === this.speechGen && this.clipTimer) clearTimeout(this.clipTimer);
+      });
+      clip.once("end", () => {
+        if (gen !== this.speechGen) return;
+        if (i + 1 < urls.length) this.clipTimer = setTimeout(() => play(i + 1), CLIP_GAP_MS);
+        else this.clipPlaying = false;
+      });
+      clip.once("loaderror", fail);
+      clip.once("playerror", fail);
+      this.clip = clip;
+      this.clipTimer = setTimeout(fail, CLIP_WAIT_MS);
+      clip.play();
+    };
+    play(0);
+  }
+
+  private stopClip() {
+    if (this.clipTimer) clearTimeout(this.clipTimer);
+    this.clip?.stop();
+    this.clip = null;
+    this.clipPlaying = false;
+  }
+
   private say(synth: SpeechSynthesis, text: string, p: VoicePrefs, voice: SpeechSynthesisVoice | null, retry: () => void) {
+    this.stopClip();
     const gen = ++this.speechGen;
     if (this.speechWatch) clearTimeout(this.speechWatch);
     const utterances = this.utterances(text, p, voice);
