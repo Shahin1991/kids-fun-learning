@@ -9,6 +9,7 @@ const tiny: ConnectPuzzle = {
     { color: 1, a: { x: 0, y: 1 }, b: { x: 0, y: 2 } },
   ],
   solution: [],
+  lines: [],
 };
 
 describe("colour connect", () => {
@@ -27,6 +28,12 @@ describe("colour connect", () => {
         expect(p.solution[d.a.y * p.size + d.a.x]).toBe(d.color);
         expect(p.solution[d.b.y * p.size + d.b.x]).toBe(d.color);
         expect(p.solution.filter((c) => c === d.color).length).toBeGreaterThanOrEqual(3);
+        // The hint line runs square by square from one dot to the other
+        const line = p.lines[d.color];
+        expect(line[0]).toEqual(d.a);
+        expect(line[line.length - 1]).toEqual(d.b);
+        line.slice(1).forEach((c, i) => expect(adjacent(c, line[i])).toBe(true));
+        expect(isJoined(p, p.dots.map((_, k) => (k === d.color ? line : [])), d.color)).toBe(true);
       }
     }
   });

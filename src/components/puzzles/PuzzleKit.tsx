@@ -22,14 +22,24 @@ export function ToolButton({ icon, label, onClick, disabled = false, glow = fals
   );
 }
 
+/**
+ * Page layout shared by the puzzles: tools, board and tray stacked, or on a phone held sideways
+ * (the `short` variant) the board on the left with everything else in a column beside it.
+ */
+export const LAYOUT = {
+  page: "flex w-full flex-1 flex-col items-center gap-4 pb-4 short:grid short:grid-cols-[auto_minmax(0,1fr)] short:grid-rows-[auto_1fr] short:items-start short:gap-x-6 short:gap-y-3",
+  board: "short:col-start-1 short:row-span-2 short:row-start-1 short:self-center",
+  side: "short:col-start-2",
+};
+
 /** The row above a puzzle: level (or score) pills on the left, tools on the right. */
 export function PuzzleBar({ info, children }: { info: ReactNode; children?: ReactNode }) {
   return (
-    <div className="flex w-full flex-wrap items-center justify-between gap-2">
+    <div className={`flex w-full flex-wrap items-center justify-between gap-2 ${LAYOUT.side}`}>
       <div className="flex flex-wrap items-center gap-2 text-lg font-extrabold sm:text-xl" role="status">
         {info}
       </div>
-      <div className="flex items-center gap-2">{children}</div>
+      <div className="flex flex-wrap items-center justify-end gap-2">{children}</div>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rng } from "@/lib/random";
-import { applyMove, canMove, hasMoves, isSolved, makeSortLevel, solve, topRun } from "./sort";
+import { applyMove, canMove, hasMoves, holderLayout, isSolved, makeSortLevel, MIN_COLUMN, solve, topRun } from "./sort";
 
 describe("colour sort", () => {
   it("moves the whole top run, as much as fits", () => {
@@ -39,5 +39,23 @@ describe("colour sort", () => {
     }
     expect(makeSortLevel(0, r).colors).toBe(3);
     expect(makeSortLevel(20, r).colors).toBe(10);
+  });
+});
+
+describe("holder layout", () => {
+  it("keeps every column at least MIN_COLUMN wide, wrapping into more rows", () => {
+    for (const width of [300, 358, 390, 700, 1000]) {
+      for (const count of [5, 7, 10, 12, 13]) {
+        const { perRow, column } = holderLayout(count, width);
+        expect(column).toBeGreaterThanOrEqual(MIN_COLUMN);
+        expect(perRow * column).toBeLessThanOrEqual(Math.max(width, 2 * MIN_COLUMN));
+      }
+    }
+  });
+
+  it("uses one row when there is room, balancing rows when not", () => {
+    expect(holderLayout(5, 1000)).toEqual({ perRow: 5, column: 96 });
+    expect(holderLayout(7, 358).perRow).toBe(4);
+    expect(holderLayout(12, 358).perRow).toBe(6);
   });
 });

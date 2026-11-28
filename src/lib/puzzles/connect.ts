@@ -17,6 +17,8 @@ export interface ConnectPuzzle {
   dots: Dot[];
   /** Colour of every square in the made-up solution, row by row */
   solution: number[];
+  /** The made-up solution's line for each colour, from dot a to dot b (used for hints) */
+  lines: Cell[][];
 }
 /** One line per colour (may be empty), starting at the square the player began on. */
 export type Paths = Cell[][];
@@ -74,16 +76,18 @@ export function makeConnect(level: number, rand: () => number): ConnectPuzzle {
     for (let left = size * size - colors * 3; left > 0; left--) lengths[Math.floor(rand() * colors)]++;
     const solution = Array(size * size).fill(0);
     const dots: Dot[] = [];
+    const lines: Cell[][] = [];
     let at = 0;
     lengths.forEach((len, color) => {
       const seg = path.slice(at, at + len);
       seg.forEach((c) => (solution[c.y * size + c.x] = color));
       dots.push({ color, a: seg[0], b: seg[seg.length - 1] });
+      lines.push(seg);
       at += len;
     });
     // Ends that already touch make a dull pair; try again a few times to avoid them.
     if (attempt < 20 && dots.some((d) => adjacent(d.a, d.b))) continue;
-    return { size, dots, solution };
+    return { size, dots, solution, lines };
   }
 }
 

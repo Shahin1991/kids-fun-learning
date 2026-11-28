@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* A phone held sideways: too short to stack a board above and below its tools, so games put them side by side */
+@custom-variant short (@media (orientation: landscape) and (max-height: 540px));
+
 :root {
   color-scheme: light;
   --background: #fffaf0;

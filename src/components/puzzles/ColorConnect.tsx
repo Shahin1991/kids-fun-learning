@@ -6,33 +6,14 @@ import { Burst } from "@/components/Burst";
 import { useAppReducedMotion } from "@/components/ReducedMotionProvider";
 import { finishActivity } from "@/lib/activity";
 import { audioManager } from "@/lib/audio/AudioManager";
-import { begin, emptyPaths, extend, filled, isJoined, isWon, makeConnect, same, type Cell, type ConnectPuzzle, type Paths } from "@/lib/puzzles/connect";
+import { begin, emptyPaths, extend, filled, isJoined, isWon, makeConnect, same, type Cell, type Paths } from "@/lib/puzzles/connect";
 import { readLevel, saveLevel } from "@/lib/puzzles/save";
-import { BigButton, Pill, PuzzleBar, PuzzleCard, ToolButton } from "./PuzzleKit";
+import { BigButton, LAYOUT, Pill, PuzzleBar, PuzzleCard, ToolButton } from "./PuzzleKit";
 
 const MODULE_ID = "color-connect";
 const U = 100;
 const COLORS = ["#ff4d5e", "#3d8bff", "#33c25a", "#ffc61a", "#a855f7", "#ff922b", "#ff70b8", "#1fc7c1"];
 const INTRO = "Draw a line from each dot to the dot of the same colour. Lines can't cross!";
-
-/** The made-up solution's line for one colour, from one dot to the other. */
-function solutionPath(p: ConnectPuzzle, color: number): Cell[] {
-  const d = p.dots[color];
-  const path = [d.a];
-  while (!same(path[path.length - 1], d.b)) {
-    const c = path[path.length - 1];
-    const prev = path[path.length - 2];
-    const n = [
-      { x: c.x + 1, y: c.y },
-      { x: c.x - 1, y: c.y },
-      { x: c.x, y: c.y + 1 },
-      { x: c.x, y: c.y - 1 },
-    ].find((q) => q.x >= 0 && q.y >= 0 && q.x < p.size && q.y < p.size && p.solution[q.y * p.size + q.x] === color && !(prev && same(q, prev)));
-    if (!n) break;
-    path.push(n);
-  }
-  return path;
-}
 
 const centre = (c: Cell) => ({ x: c.x * U + U / 2, y: c.y * U + U / 2 });
 
@@ -134,7 +115,7 @@ export default function ColorConnect() {
     const now = live.current;
     const color = puzzle.dots.findIndex((d) => !isJoined(puzzle, now, d.color));
     if (color < 0) return;
-    const sol = solutionPath(puzzle, color);
+    const sol = puzzle.lines[color];
     const key = new Set(sol.map((c) => `${c.x},${c.y}`));
     const next = now.map((p, i) => {
       if (i === color) return sol;
@@ -165,7 +146,7 @@ export default function ColorConnect() {
   paths.forEach((p, color) => p.forEach((c) => (owner[c.y * size + c.x] = color)));
 
   return (
-    <div className="flex w-full flex-1 flex-col items-center gap-4 pb-4">
+    <div className={LAYOUT.page}>
       <PuzzleBar
         info={
           <>
@@ -181,7 +162,8 @@ export default function ColorConnect() {
         <ToolButton icon="🔄" label="Clear" onClick={restart} disabled={won} />
       </PuzzleBar>
 
-      <div className="relative w-full" style={{ maxWidth: "min(40rem, calc(100dvh - 17rem))" }}>
+      {/* Square board sized from the screen height, never below a playable 18rem; sideways it fills the height */}
+      <div className={`relative w-full max-w-[min(40rem,max(18rem,calc(100dvh_-_17rem)))] short:w-[max(15rem,calc(100dvh_-_8.5rem))] short:max-w-none ${LAYOUT.board}`}>
         <svg
           ref={svgRef}
           viewBox={`0 0 ${size * U} ${size * U}`}
@@ -246,7 +228,7 @@ export default function ColorConnect() {
           <BigButton onClick={nextLevel}>Next level ▶</BigButton>
         </PuzzleCard>
       </div>
-      <p className="text-center text-lg font-bold text-muted">Drag from a dot to its twin. Try to fill every square!</p>
+      <p className={`text-center text-lg font-bold text-muted ${LAYOUT.side}`}>Drag from a dot to its twin. Try to fill every square!</p>
     </div>
   );
 }

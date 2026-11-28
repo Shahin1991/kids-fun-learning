@@ -7,7 +7,7 @@ import { finishActivity } from "@/lib/activity";
 import { readBest, saveBest } from "@/lib/arcade/storage";
 import { audioManager } from "@/lib/audio/AudioManager";
 import { canPlace, deal, emptyGrid, fitsAnywhere, makeRoom, place, SIZE, type Grid, type Piece } from "@/lib/puzzles/blocks";
-import { BigButton, Pill, PuzzleBar, PuzzleCard, ToolButton } from "./PuzzleKit";
+import { BigButton, LAYOUT, Pill, PuzzleBar, PuzzleCard, ToolButton } from "./PuzzleKit";
 
 const MODULE_ID = "color-blocks";
 const COLORS = ["#ff4d5e", "#3d8bff", "#33c25a", "#ffc61a", "#a855f7", "#ff922b"];
@@ -163,7 +163,7 @@ export default function ColorBlocks() {
   const trayCell = Math.min(30, cell * 0.62);
 
   return (
-    <div className="flex w-full flex-1 flex-col items-center gap-4 pb-4">
+    <div className={LAYOUT.page}>
       <PuzzleBar
         info={
           <>
@@ -175,7 +175,10 @@ export default function ColorBlocks() {
         <ToolButton icon="🔄" label="New game" onClick={newGame} />
       </PuzzleBar>
 
-      <div className="relative w-full rounded-3xl bg-slate-800 p-2 shadow-xl sm:p-3" style={{ maxWidth: "min(34rem, calc(100dvh - 22rem))" }}>
+      {/* Sized from the screen height so the tray stays in view, never below a playable 17rem; sideways it fills the height */}
+      <div
+        className={`relative w-full max-w-[min(34rem,max(17rem,calc(100dvh_-_22rem)))] rounded-3xl bg-slate-800 p-2 shadow-xl sm:p-3 short:w-[max(15rem,calc(100dvh_-_8.5rem))] short:max-w-none ${LAYOUT.board}`}
+      >
         <div ref={boardRef} className="relative grid aspect-square w-full" style={{ gridTemplateColumns: `repeat(${SIZE}, 1fr)` }} role="grid" aria-label="Block board">
           {grid.map((v, i) => (
             <div key={i} className="relative p-[3px]" role="gridcell" aria-label={v >= 0 ? "filled" : "empty"}>
@@ -208,7 +211,7 @@ export default function ColorBlocks() {
         </PuzzleCard>
       </div>
 
-      <div className="flex w-full max-w-xl items-center justify-around gap-2" style={{ minHeight: trayCell * 4 + 24 }}>
+      <div className={`flex w-full max-w-xl flex-wrap items-center justify-around gap-2 ${LAYOUT.side}`} style={{ minHeight: trayCell * 4 + 24 }}>
         {tray.map((p, i) => (
           <button
             key={p?.id ?? `empty-${i}`}

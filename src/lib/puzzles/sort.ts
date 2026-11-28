@@ -142,3 +142,14 @@ export function makeSortLevel(level: number, rand: () => number, maxColors = 10)
   stacks.push([], []);
   return { stacks, cap, colors };
 }
+
+/** Narrowest a holder's column (its whole tap area) may get, matching the app's big-target rule */
+export const MIN_COLUMN = 56;
+
+/** How many holders go in a row, and how wide each column is, to fit `width` pixels without squeezing below MIN_COLUMN. */
+export function holderLayout(count: number, width: number, maxColumn = 96): { perRow: number; column: number } {
+  const fit = Math.max(2, Math.floor(width / MIN_COLUMN));
+  const rows = Math.ceil(count / fit);
+  const perRow = Math.ceil(count / rows);
+  return { perRow, column: Math.max(MIN_COLUMN, Math.min(maxColumn, Math.floor(width / perRow))) };
+}

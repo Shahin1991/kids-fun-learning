@@ -7,7 +7,7 @@ import { finishActivity } from "@/lib/activity";
 import { readBest, saveBest } from "@/lib/arcade/storage";
 import { audioManager } from "@/lib/audio/AudioManager";
 import { clampDropX, drop, DROP_Y, FRUITS, H, LINE_Y, makeRoom, MAX, newWorld, nextKind, stepWorld, W, type MergeEvent, type MergeWorld } from "@/lib/puzzles/merge";
-import { BigButton, Pill, PuzzleBar, PuzzleCard, ToolButton } from "./PuzzleKit";
+import { BigButton, LAYOUT, Pill, PuzzleBar, PuzzleCard, ToolButton } from "./PuzzleKit";
 
 const MODULE_ID = "fruit-merge";
 const INTRO = "Drop the fruit into the box. Two of the same fruit squash into a bigger one. Can you make a watermelon?";
@@ -125,6 +125,8 @@ export default function FruitMerge() {
   const cool = useRef(0);
   const clock = useRef(0);
   const madeBest = useRef(0);
+  /** One star a game (a watermelon or the first full box), so filling the box over and over earns nothing extra */
+  const starred = useRef(false);
   const [queue, setQueue] = useState<[number, number]>(() => [nextKind(Math.random), nextKind(Math.random)]);
   const [score, setScore] = useState(0);
   const [best, setBest] = useState(() => readBest(MODULE_ID));
@@ -179,7 +181,10 @@ export default function FruitMerge() {
           madeBest.current = e.lvl;
           setBiggest(e.lvl);
           if (e.lvl >= 6) audioManager.speak(`You made a ${FRUITS[e.lvl].name}!`);
-          if (e.lvl === MAX) void finishActivity(MODULE_ID, { score: w.score, variant: "watermelon" });
+          if (e.lvl === MAX && !starred.current) {
+            starred.current = true;
+            void finishActivity(MODULE_ID, { score: w.score, variant: "watermelon" });
+          }
         }
       }
       if (events.length) setScore(w.score);
@@ -187,9 +192,12 @@ export default function FruitMerge() {
         fullRef.current = true;
         setFull(true);
         if (saveBest(MODULE_ID, w.score)) setBest(w.score);
-        audioManager.play("reward");
         audioManager.speak(`The box is full! You scored ${w.score}.`);
-        void finishActivity(MODULE_ID, { score: w.score });
+        if (!starred.current) {
+          starred.current = true;
+          // The star celebration plays its own jingle
+          void finishActivity(MODULE_ID, { score: w.score });
+        } else audioManager.play("success");
       }
     }
     sparks.current = sparks.current.filter((s) => (s.life -= dt) > 0);
@@ -222,6 +230,7 @@ export default function FruitMerge() {
     world.current = newWorld();
     sparks.current = [];
     madeBest.current = 0;
+    starred.current = false;
     fullRef.current = false;
     cool.current = 0;
     setBiggest(0);
@@ -231,7 +240,7 @@ export default function FruitMerge() {
   };
 
   return (
-    <div className="flex w-full flex-1 flex-col items-center gap-3 pb-4">
+    <div className={LAYOUT.page}>
       <PuzzleBar
         info={
           <>
@@ -246,7 +255,10 @@ export default function FruitMerge() {
         <ToolButton icon="🔄" label="New game" onClick={newGame} />
       </PuzzleBar>
 
-      <div className="relative w-full rounded-[2rem] border-8 border-amber-700 bg-amber-700 shadow-xl" style={{ maxWidth: `min(26rem, calc((100dvh - 16rem) * ${W / H}))` }}>
+      {/* Box width from the screen height (W:H is 9:14), never below a playable size; sideways it fills the height */}
+      <div
+        className={`relative w-full max-w-[min(26rem,max(15rem,calc((100dvh_-_16rem)*9/14)))] rounded-[2rem] border-8 border-amber-700 bg-amber-700 shadow-xl short:w-[max(11rem,calc((100dvh_-_8rem)*9/14))] short:max-w-none ${LAYOUT.board}`}
+      >
         <canvas
           ref={canvasRef}
           width={W}
@@ -277,7 +289,7 @@ export default function FruitMerge() {
       </div>
 
       {/* The fruit ladder: what squashes into what */}
-      <div className="flex flex-wrap items-center justify-center gap-0.5 text-2xl" aria-label="Fruit order, small to big">
+      <div className={`flex flex-wrap items-center justify-center gap-0.5 text-2xl ${LAYOUT.side}`} aria-label="Fruit order, small to big">
         {FRUITS.map((f, i) => (
           <span key={f.name} className={`transition-transform ${i <= Math.max(biggest, 4) ? "" : "opacity-40 grayscale"} ${i === biggest && score ? "scale-125" : ""}`} title={f.name}>
             {f.emoji}
