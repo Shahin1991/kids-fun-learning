@@ -40,9 +40,15 @@ export function clipRate(prefs: VoicePrefs, path: string): ClipRate | null {
   return path.startsWith("/toddler") ? 80 : 90;
 }
 
+/** A sentence's clip file name. A name used as a sentence ("Dog.") may be listed without its full stop. */
+function clipId(manifest: ClipManifest, sentence: string): string | undefined {
+  const key = [sentence, sentence.replace(/\.$/, "")].find((k) => Object.hasOwn(manifest.clips, k));
+  return key === undefined ? undefined : manifest.clips[key];
+}
+
 /** The clip URLs for a whole line, or null if any sentence has none (voices are never mixed in a line). */
 export function clipUrls(manifest: ClipManifest, text: string, rate: ClipRate): string[] | null {
-  const sentences = clipSentences(text);
-  if (!sentences.length || !sentences.every((s) => Object.hasOwn(manifest.clips, s))) return null;
-  return sentences.map((s) => `/voice/${rate}/${manifest.clips[s]}.mp3`);
+  const ids = clipSentences(text).map((s) => clipId(manifest, s));
+  if (!ids.length || ids.includes(undefined)) return null;
+  return ids.map((id) => `/voice/${rate}/${id}.mp3`);
 }

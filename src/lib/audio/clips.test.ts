@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { ANIMALS } from "@/data/animals";
+import { COLORS } from "@/data/colors";
+import { EMOTIONS } from "@/data/emotions";
+import clipManifest from "./clip-manifest.json";
 import { clipRate, clipSentences, clipUrls } from "./clips";
 import { DEFAULT_VOICE } from "./voice";
 
@@ -27,6 +31,16 @@ describe("clip choice", () => {
   it("leaves other styles and picked voices to the device", () => {
     expect(clipRate({ ...DEFAULT_VOICE, style: "squeaky" }, "/")).toBeNull();
     expect(clipRate({ ...DEFAULT_VOICE, voiceName: "Samantha" }, "/")).toBeNull();
+  });
+
+  it("finds a name said as a sentence in the clip listed without its full stop", () => {
+    const manifest = { voice: "Justin", clips: { Dog: "dog", "Woof woof!": "woof" } };
+    expect(clipUrls(manifest, "Dog. Woof woof!", 80)).toEqual(["/voice/80/dog.mp3", "/voice/80/woof.mp3"]);
+  });
+
+  it("has a clip for every animal, colour and feeling line", () => {
+    const missing = [...ANIMALS, ...COLORS, ...EMOTIONS].map((i) => `${i.label}. ${i.phrase}`).filter((line) => !clipUrls(clipManifest, line, 80));
+    expect(missing).toEqual([]);
   });
 
   it("returns nothing for a line with no clip, including names of object properties", () => {

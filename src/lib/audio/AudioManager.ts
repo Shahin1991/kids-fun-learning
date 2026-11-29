@@ -215,38 +215,47 @@ class AudioManager {
     const sentences = clipSentences(text);
     this.clipPlaying = true;
     const play = (i: number) => {
-      if (gen !== this.speechGen) return;
-      let h = this.voiceClips.get(urls[i]);
-      if (!h) {
-        h = new Howl({ src: [urls[i]], format: ["mp3"] });
-        this.voiceClips.set(urls[i], h);
-      }
-      const clip = h;
-      // Drop handlers left from an earlier time this clip was played
-      for (const e of ["play", "end", "loaderror", "playerror"]) clip.off(e);
-      const fail = () => {
-        if (gen !== this.speechGen) return;
-        this.stopClip();
-        this.voiceClips.delete(urls[i]);
-        clip.unload();
-        const synth = window.speechSynthesis;
-        if (synth) this.say(synth, sentences.slice(i).join(" "), p, this.pickVoice(synth), () => this.speakWithDefaultVoice(text, p));
-      };
-      clip.once("play", () => {
-        if (gen === this.speechGen && this.clipTimer) clearTimeout(this.clipTimer);
-      });
-      clip.once("end", () => {
-        if (gen !== this.speechGen) return;
+      const next = () => {
         if (i + 1 < urls.length) this.clipTimer = setTimeout(() => play(i + 1), CLIP_GAP_MS);
         else this.clipPlaying = false;
+      };
+      this.playClip(urls[i], gen, next, () => {
+        const synth = window.speechSynthesis;
+        if (synth) this.say(synth, sentences.slice(i).join(" "), p, this.pickVoice(synth), () => this.speakWithDefaultVoice(text, p));
       });
-      clip.once("loaderror", fail);
-      clip.once("playerror", fail);
-      this.clip = clip;
-      this.clipTimer = setTimeout(fail, CLIP_WAIT_MS);
-      clip.play();
     };
     play(0);
+  }
+
+  /** Plays one audio file; `failed` runs if it can't load or play. Neither runs once a newer line or a stop has taken over. */
+  private playClip(url: string, gen: number, done: () => void, failed: () => void) {
+    if (gen !== this.speechGen) return;
+    let h = this.voiceClips.get(url);
+    if (!h) {
+      h = new Howl({ src: [url] });
+      this.voiceClips.set(url, h);
+    }
+    const clip = h;
+    // Drop handlers left from an earlier time this clip was played
+    for (const e of ["play", "end", "loaderror", "playerror"]) clip.off(e);
+    const fail = () => {
+      if (gen !== this.speechGen) return;
+      this.stopClip();
+      this.voiceClips.delete(url);
+      clip.unload();
+      failed();
+    };
+    clip.once("play", () => {
+      if (gen === this.speechGen && this.clipTimer) clearTimeout(this.clipTimer);
+    });
+    clip.once("end", () => {
+      if (gen === this.speechGen) done();
+    });
+    clip.once("loaderror", fail);
+    clip.once("playerror", fail);
+    this.clip = clip;
+    this.clipTimer = setTimeout(fail, CLIP_WAIT_MS);
+    clip.play();
   }
 
   private stopClip() {
@@ -342,8 +351,13 @@ class AudioManager {
     return utterances;
   }
 
-  playAnimal(onomatopoeia: string) {
-    this.speak(onomatopoeia);
+  /** An animal's recorded call, then the line about it. Without the recording (or with sounds off) just the line. */
+  playAnimal(url: string | undefined, line: string) {
+    if (!url || !this.soundEnabled || typeof window === "undefined") return this.speak(line);
+    this.stopSpeech();
+    this.clipPlaying = true;
+    const speak = () => this.speak(line);
+    this.playClip(url, this.speechGen, speak, speak);
   }
 
   get isMusicOn() {

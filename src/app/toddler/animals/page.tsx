@@ -23,8 +23,7 @@ export default function AnimalsPage() {
         return new MeadowEngine(container, {
           reducedMotion: reduced,
           onTap: ({ index, label, phrase }) => {
-            audioManager.playNote(index % 10);
-            audioManager.speak(`${label}. ${phrase}`);
+            audioManager.playAnimal(ANIMALS[index].sound, `${label}. ${phrase}`);
           },
           onMilestone: ({ found }) => void finishActivity("animals", { score: found }),
         });

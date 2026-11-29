@@ -181,6 +181,39 @@ describe("voice clips", () => {
     expect(spoken).toEqual([{ text: "Good job!", voice: "Ava (Premium)" }]);
   });
 
+  it("plays an animal's recording, then the line", async () => {
+    const { audioManager } = await setup([]);
+    audioManager.playAnimal("/sounds/dog.m4a", "Good job!");
+    expect(howls.played).toEqual(["/sounds/dog.m4a"]);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(howls.played).toEqual(["/sounds/dog.m4a", "/voice/90/good.mp3"]);
+  });
+
+  it("goes straight to the line when the recording can't load", async () => {
+    howls.broken = true;
+    const { audioManager, spoken } = await setup([]);
+    audioManager.playAnimal("/sounds/dog.m4a", "Ava.");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(spoken).toEqual([{ text: "Ava.", voice: "Ava (Premium)" }]);
+  });
+
+  it("skips the recording when sounds are off", async () => {
+    const { audioManager } = await setup([]);
+    audioManager.configure(false, false);
+    audioManager.playAnimal("/sounds/dog.m4a", "Good job!");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(howls.played).toEqual(["/voice/90/good.mp3"]);
+  });
+
+  it("drops the line of an animal that was interrupted by another", async () => {
+    const { audioManager } = await setup([]);
+    audioManager.playAnimal("/sounds/dog.m4a", "Tap the apple.");
+    await vi.advanceTimersByTimeAsync(300);
+    audioManager.playAnimal("/sounds/cat.m4a", "Good job!");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(howls.played).toEqual(["/sounds/dog.m4a", "/sounds/cat.m4a", "/voice/90/good.mp3"]);
+  });
+
   it("stops the rest of a line", async () => {
     const { audioManager, spoken } = await setup([]);
     audioManager.speak("Tap the apple. Good job!");

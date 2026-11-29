@@ -22,7 +22,7 @@ Also: touch targets at least 80px (`--spacing-touch: 5rem`), every activity at m
 - Shared animation variants in `src/lib/animations/variants.ts`.
 
 ## 4. Audio (no audio files anywhere)
-- `src/lib/audio/tone-generator.ts` and `wav-encoder.ts` render short WAV tones procedurally as data URIs. `AudioManager.ts` (singleton) plays them with Howler for success, failure (soft, neutral), reward and background music. It also provides `speak(text)` via `window.speechSynthesis` for spoken words and `playAnimal(onomatopoeia)`. An `AudioProvider` loads the sound and music settings from storage. `SoundToggle` and `MusicToggle` are in the headers.
+- `src/lib/audio/tone-generator.ts` and `wav-encoder.ts` render short WAV tones procedurally as data URIs. `AudioManager.ts` (singleton) plays them with Howler for success, failure (soft, neutral), reward and background music. It also provides `speak(text)` via `window.speechSynthesis` for spoken words and `playAnimal(url, line)` (an animal's recorded call, then the line). An `AudioProvider` loads the sound and music settings from storage. `SoundToggle` and `MusicToggle` are in the headers.
 
 ## 5. Storage and rewards
 - Dexie database in `src/lib/storage/db.ts` with tables `settings` (single row id `app-settings`: sounds/music enabled, reduced-motion override, `parentPin` default `1234`, enabled modules), `progress`, `stars` (one row per moduleId) and `achievements`. `AgeGroup` is `"toddler" | "early-learning" | "advanced" | "others"`.
@@ -32,7 +32,7 @@ Also: touch targets at least 80px (`--spacing-touch: 5rem`), every activity at m
 
 ## 6. Modules to implement (each in its own route folder with data in `src/data/*.ts`)
 **Toddler (2-3):**
-- `/toddler/animals`: tap an animal to hear its name and sound word.
+- `/toddler/animals`: tap an animal to hear its call (recordings credited in `public/sounds/ATTRIBUTION.md`), then its name and sound word.
 - `/toddler/colors`: tap a colour to hear its name and see it flash.
 - `/toddler/shapes`: drag shapes to matching outlines; wrong drops slide back.
 - `/toddler/tap-fun` ("Tap Party"): tap anywhere for firework, confetti, bubble or splash bursts, with a style picker. Deliberately no rewards or achievements and a lightweight custom header.
