@@ -12,3 +12,7 @@ the headlights of the cars in the app are really poor, research and find a nice 
   traffic options in apex higway
 
   reduce voice speed. any modulation options?
+
+  drawing and coloring app, area is too small, make the options something like a cta and then options come up instead of always showing?
+
+  manner builder
