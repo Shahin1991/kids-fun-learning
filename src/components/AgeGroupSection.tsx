@@ -24,7 +24,7 @@ export function AgeGroupSection({ ageGroup, modules, open, onToggle }: { ageGrou
       <AnimatePresence initial={false}>
         {open && (
           <motion.div key="body" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.3 }} className="overflow-hidden">
-            <div className="grid grid-cols-2 gap-3 pt-3 sm:grid-cols-3 sm:gap-4">
+            <div className="grid auto-rows-fr grid-cols-2 gap-3 pt-3 sm:grid-cols-3 sm:gap-4">
               {modules.map((m) => (
                 <ModuleCard key={m.id} module={m} note={together ? `👫 ${AGE_GROUP_LABELS[m.ageGroup]}` : undefined} />
               ))}

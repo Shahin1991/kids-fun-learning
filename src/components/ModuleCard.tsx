@@ -8,10 +8,10 @@ import { TapBounce } from "./TapBounce";
 /** `note` is a small line under the title, e.g. the age band in "Play Together". */
 export function ModuleCard({ module: m, note }: { module: LearningModule; note?: string }) {
   return (
-    <TapBounce>
+    <TapBounce className="h-full">
       <Link
         href={m.route}
-        className="flex min-h-touch flex-col items-center gap-1 rounded-3xl bg-surface p-4 text-center shadow-md"
+        className="flex h-full min-h-touch flex-col items-center gap-1 rounded-3xl bg-surface p-4 text-center shadow-md"
         style={{ borderBottom: `8px solid var(--color-${m.colorToken})` }}
       >
         <span className="text-6xl" aria-hidden>{m.icon}</span>
