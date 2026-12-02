@@ -42,7 +42,13 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       }
     };
     events.forEach((e) => window.addEventListener(e, unlock));
-    return () => events.forEach((e) => window.removeEventListener(e, unlock));
+    // A hidden tab or a backgrounded app must go quiet.
+    const onVisibility = () => (document.visibilityState === "hidden" ? audioManager.suspend() : audioManager.resume());
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      events.forEach((e) => window.removeEventListener(e, unlock));
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   // Music only starts after a gesture, so it is applied when the toggle is pressed.

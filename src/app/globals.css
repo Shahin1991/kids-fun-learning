@@ -18,7 +18,7 @@
   --together-dark: #b8560a;
   /* Declared here too: Tailwind only emits theme variables it sees used in a class, but cards read these via inline style. */
   --color-kid-red: #ff6b6b;
-  --color-kid-blue: #4d96ff;
+  --color-kid-blue: #3b82f6;
   --color-kid-green: #6bcb77;
   --color-kid-yellow: #ffd93d;
   --color-kid-orange: #ff9f43;
@@ -62,7 +62,7 @@
   --color-together: #ffb36b;
   --color-together-dark: var(--together-dark);
   --color-kid-red: #ff6b6b;
-  --color-kid-blue: #4d96ff;
+  --color-kid-blue: #3b82f6;
   --color-kid-green: #6bcb77;
   --color-kid-yellow: #ffd93d;
   --color-kid-orange: #ff9f43;

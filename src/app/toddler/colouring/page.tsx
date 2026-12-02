@@ -328,7 +328,7 @@ function Draw() {
         <ToolButton label="Pick a stamp" open={tray === "stamps"} onClick={() => toggleTray("stamps")}>
           {stamp ?? "⭐"}
         </ToolButton>
-        <button type="button" onClick={clear} className={`h-16 rounded-2xl px-4 text-lg font-bold shadow active:scale-95 ${confirmClear ? "animate-pulse bg-kid-red text-white" : "bg-surface"}`}>
+        <button type="button" onClick={clear} className={`h-16 rounded-2xl px-4 text-lg font-bold shadow active:scale-95 ${confirmClear ? "animate-pulse bg-kid-red text-ink" : "bg-surface"}`}>
           {confirmClear ? "Tap again" : "🧽 New"}
         </button>
       </div>

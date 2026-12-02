@@ -2,7 +2,10 @@
 
 import { useEffect } from "react";
 
-/** Registers the service worker and applies updates: a freshly installed worker takes over and the page reloads once. */
+/**
+ * Registers the service worker and applies updates. A new worker is held back (the old one keeps serving its own
+ * consistent cache) until the child is on the home screen or the app is in the background, so a reload never lands mid-game.
+ */
 export function ServiceWorkerRegistration() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
@@ -17,7 +20,21 @@ export function ServiceWorkerRegistration() {
     };
     sw.addEventListener("controllerchange", onControllerChange);
 
-    const activate = (w: ServiceWorker | null) => w?.postMessage("SKIP_WAITING");
+    let pending: ServiceWorker | null = null;
+    let poll: ReturnType<typeof setInterval> | undefined;
+    const safeNow = () => window.location.pathname === "/" || document.visibilityState === "hidden";
+    const apply = () => {
+      if (!pending || !safeNow()) return;
+      pending.postMessage("SKIP_WAITING");
+      pending = null;
+      clearInterval(poll);
+    };
+    const activate = (w: ServiceWorker | null) => {
+      if (!w) return;
+      pending = w;
+      apply();
+      if (pending) poll = setInterval(apply, 3000);
+    };
     sw.register("/sw.js")
       .then((reg) => {
         if (reg.waiting && sw.controller) activate(reg.waiting);
@@ -29,7 +46,12 @@ export function ServiceWorkerRegistration() {
         });
       })
       .catch(() => {});
-    return () => sw.removeEventListener("controllerchange", onControllerChange);
+    document.addEventListener("visibilitychange", apply);
+    return () => {
+      sw.removeEventListener("controllerchange", onControllerChange);
+      document.removeEventListener("visibilitychange", apply);
+      clearInterval(poll);
+    };
   }, []);
   return null;
 }

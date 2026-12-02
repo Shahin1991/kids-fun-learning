@@ -16,24 +16,24 @@ Status key: `[ ]` not verified · `[~]` implemented, still to verify in a browse
 ## P0
 
 - [~] 1. `not-found.tsx` and `global-error.tsx` (added with `error.tsx` and `FriendlyScreen`; verify a real 404 on the deployed site, and force a crash in a game to see the error page; spoken line not added)
-- [ ] 2. Per-game error boundary with "Try again" and home
-- [ ] 3. Privacy policy page linked in-app, plus "Delete all data"
-- [ ] 4. Real parent gate: no default PIN (currently 1234 in `src/lib/storage/pin.ts`), confirm PIN twice, persistent lockout
-- [ ] 5. Open Graph and Twitter cards, `metadataBase`, `opengraph-image`
-- [ ] 6. Manifest `description`, `categories`, `lang`, `screenshots`
-- [ ] 7. `.open-next/**` in ESLint and git ignores (claimed to break lint); replace boilerplate `README.md`
+- [~] 2. Per-game error boundary with "Try again" and home (IMPLEMENTED, verify: covered by the root `error.tsx` (no separate per-game boundary))
+- [~] 3. Privacy policy page linked in-app, plus "Delete all data" (IMPLEMENTED, verify: `/privacy` page and parent-area "Delete all data" (two taps); privacy contact and region still to decide)
+- [~] 4. Real parent gate: no default PIN (IMPLEMENTED, verify: first-run PIN creation (twice) replaces the 1234 default on the unlock page; change-PIN asks twice; lockout now persists in localStorage. The play-timer screen still accepts 1234 until a PIN is created)
+- [~] 5. Open Graph and Twitter cards, `metadataBase`, `opengraph-image` (IMPLEMENTED, verify: `metadataBase`, Open Graph, Twitter, `opengraph-image.tsx`; check a link preview)
+- [~] 6. Manifest `description`, `categories`, `lang`, `screenshots` (IMPLEMENTED, verify: description, categories, lang, shortcuts added; `screenshots` still missing)
+- [~] 7. `.open-next/**` in ESLint and git ignores (IMPLEMENTED, verify: `.open-next` ignored by ESLint and git; README rewritten)
 
 ## P1
 
 - [ ] 8. Parent first-run setup (PIN, limit, privacy line, install tip)
-- [ ] 9. Defer service-worker reload (it reloads mid-play per APP_REVIEW O1); keep old cache until new install completes (O2)
-- [ ] 10. Security headers and CSP in `public/_headers` (`headers()` unsupported in static export)
+- [~] 9. Defer service-worker reload (IMPLEMENTED, verify: update now applies only on the home screen or when the app is hidden; test an update while in a game)
+- [~] 10. Security headers and CSP in `public/_headers` (IMPLEMENTED, verify: nosniff, referrer, permissions-policy and `frame-ancestors 'none'` only; a full CSP is not added (inline scripts, untested against the relay))
 - [ ] 11. Parent-only install card (Chromium prompt, iOS steps)
 - [ ] 12. Tap-to-place alternative to dragging in toddler games (WCAG 2.5.7)
-- [ ] 13. Contrast audit of pastel token pairs (WCAG 1.4.3, 1.4.11)
-- [ ] 14. Canvas games: `role="img"`, `aria-label`, visible instruction
-- [ ] 15. Pause speech and music when hidden and on navigation (A1, A2)
-- [ ] 16. Per-game titles and descriptions, `robots.ts`, `sitemap.ts`, `noindex` for `/parent`
+- [~] 13. Contrast audit of pastel token pairs (IMPLEMENTED, verify: white on green/red buttons switched to dark text; kid-blue darkened to #3b82f6. Toddler-dark/early-dark/advanced-dark text on the page background measure 3.3-3.8:1 and are still to check)
+- [~] 14. Canvas games: `role="img"`, `aria-label`, visible instruction (IMPLEMENTED, verify: most canvases already had labels (checked: road-runner, colouring, fruit merge, rangoli, globe, tracer))
+- [~] 15. Pause speech and music when hidden and on navigation (IMPLEMENTED, verify: speech stops and music pauses when the app is hidden; resumes on return)
+- [~] 16. Per-game titles and descriptions, `robots.ts`, `sitemap.ts`, `noindex` for `/parent` (IMPLEMENTED, verify: `robots.ts`, `sitemap.ts` (home and privacy only), `noindex` on `/parent`; per-game titles not done)
 - [ ] 17. Playwright smoke + axe + offline test in CI; Lighthouse CI
 - [ ] 18. Real-device pass (iPhone, older iPad, low-end Android tablet)
 - [ ] 19. Outbound-link gate (hold + sum)
@@ -41,11 +41,11 @@ Status key: `[ ]` not verified · `[~]` implemented, still to verify in a browse
 
 ## P2
 
-- [ ] 21. Manifest `shortcuts`, monochrome icon, dark splash colour
+- [~] 21. Manifest `shortcuts`, monochrome icon, dark splash colour (IMPLEMENTED, verify: manifest shortcuts only (Privacy, Parent area); monochrome icon not done)
 - [ ] 22. Visual gallery route and token clean-up
 - [ ] 23. Local-only vitals readout in parent "About" panel
 - [ ] 24. Staged precache and stated download size (first visit precaches about 7.4 MB; `out/` is 53 MB, 43 MB of it `public/voice`)
-- [ ] 25. `lang`/`dir` on Hindi and Arabic text; `aria-live` on toasts
+- [~] 25. `lang`/`dir` on Hindi and Arabic text; `aria-live` on toasts (IMPLEMENTED, verify: `lang` on Hindi/Arabic letters and grid; BadgeToast already `role=status`)
 - [ ] 26. One-tap calm mode (WCAG 2.2.2)
 - [ ] 27. Skeleton loading states, "not saved for offline" badge
 - [ ] 28. Playtest with children
@@ -58,3 +58,7 @@ Status key: `[ ]` not verified · `[~]` implemented, still to verify in a browse
 - [ ] Should game pages be indexable, or only home and privacy?
 - [ ] Privacy contact, and which region's law applies?
 - [ ] Is the relay (two-device play) in scope for launch?
+
+## Not implemented (need a person, a device or a decision)
+
+8 (parent setup beyond the PIN step), 11, 12, 17-20, 22-24, 26-30. Items 18, 28, 29 need real devices, children or a store decision.

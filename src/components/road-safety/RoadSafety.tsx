@@ -245,7 +245,7 @@ function CrossingRound({ scene, place, onDone }: { scene: Scene; place: (typeof 
                 type="button"
                 onClick={() => tap(a.id)}
                 disabled={walking}
-                className={`flex w-full flex-col items-center rounded-3xl px-1 py-2 text-base font-extrabold shadow-md active:scale-95 disabled:opacity-50 ${done ? "bg-kid-green text-white" : "bg-surface"} ${glow ? "ring-4 ring-kid-yellow" : ""}`}
+                className={`flex w-full flex-col items-center rounded-3xl px-1 py-2 text-base font-extrabold shadow-md active:scale-95 disabled:opacity-50 ${done ? "bg-kid-green text-ink" : "bg-surface"} ${glow ? "ring-4 ring-kid-yellow" : ""}`}
                 animate={glow && !reduced ? { y: [0, -6, 0] } : { y: 0 }}
                 transition={{ repeat: glow ? Infinity : 0, duration: 0.8 }}
               >
@@ -301,7 +301,7 @@ function QuizRound({ quiz, onDone }: { quiz: number; onDone: () => void }) {
           const c = q.choices[i];
           return (
             <ShakeOnWrong key={i} trigger={wobble[i] ?? 0}>
-              <button type="button" onClick={() => choose(i)} className={`flex w-full flex-col items-center gap-1 rounded-3xl p-3 text-lg font-extrabold shadow-md active:scale-95 ${right && c.right ? "bg-kid-green text-white ring-4 ring-kid-yellow" : "bg-surface"}`}>
+              <button type="button" onClick={() => choose(i)} className={`flex w-full flex-col items-center gap-1 rounded-3xl p-3 text-lg font-extrabold shadow-md active:scale-95 ${right && c.right ? "bg-kid-green text-ink ring-4 ring-kid-yellow" : "bg-surface"}`}>
                 <span className="text-6xl" aria-hidden>
                   {c.emoji}
                 </span>

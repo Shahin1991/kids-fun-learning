@@ -201,7 +201,7 @@ export default function TensOnes() {
         </ShakeOnWrong>
       ) : (
         <div className="flex flex-wrap items-center justify-center gap-3">
-          <button type="button" onClick={() => add("ones")} disabled={won} className={`${BTN} bg-kid-green text-white`}>
+          <button type="button" onClick={() => add("ones")} disabled={won} className={`${BTN} bg-kid-green text-ink`}>
             <Stick h={44} /> +1
           </button>
           {level >= 1 && (

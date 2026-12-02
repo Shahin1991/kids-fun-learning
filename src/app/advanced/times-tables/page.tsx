@@ -93,7 +93,7 @@ function Groups() {
         <button type="button" onClick={remove} disabled={groups <= 1} aria-label="Take a group away" className="h-20 w-20 rounded-3xl bg-surface text-4xl font-extrabold shadow-md active:scale-90 disabled:opacity-40">
           ➖
         </button>
-        <button type="button" onClick={add} disabled={groups >= MAX_GROUPS} className="h-20 rounded-3xl bg-kid-green px-6 text-2xl font-extrabold text-white shadow-md active:scale-95 disabled:opacity-40">
+        <button type="button" onClick={add} disabled={groups >= MAX_GROUPS} className="h-20 rounded-3xl bg-kid-green px-6 text-2xl font-extrabold text-ink shadow-md active:scale-95 disabled:opacity-40">
           ➕ Add a group
         </button>
       </div>

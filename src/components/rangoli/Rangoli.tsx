@@ -176,7 +176,7 @@ export default function Rangoli() {
         <button type="button" aria-pressed={dots} onClick={() => setDots((d) => !d)} className={chip(dots)} aria-label="Guide dots">
           ⁘
         </button>
-        <button type="button" onClick={clear} className={`min-h-14 rounded-full px-4 text-lg font-bold shadow active:scale-95 ${confirmClear ? "bg-kid-red text-white" : "bg-surface"}`}>
+        <button type="button" onClick={clear} className={`min-h-14 rounded-full px-4 text-lg font-bold shadow active:scale-95 ${confirmClear ? "bg-kid-red text-ink" : "bg-surface"}`}>
           {confirmClear ? "Tap again" : "🧽 New"}
         </button>
       </div>

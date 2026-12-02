@@ -72,7 +72,7 @@ export default function AlphabetPage() {
                   setSet(s);
                   e?.setSet(s);
                 }}
-                className={`${BTN} ${set === s ? "bg-kid-green text-white" : "bg-surface/90 text-foreground"}`}
+                className={`${BTN} ${set === s ? "bg-kid-green text-ink" : "bg-surface/90 text-foreground"}`}
               >
                 {s === "letters" ? "ABC" : "123"}
               </button>

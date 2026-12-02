@@ -166,7 +166,7 @@ export default function SportsGame({ title, moduleId, make, opponents, variant, 
                       restart();
                       close();
                     }}
-                    className="min-h-14 rounded-2xl bg-kid-green text-xl font-extrabold text-white shadow-md active:scale-95"
+                    className="min-h-14 rounded-2xl bg-kid-green text-xl font-extrabold text-ink shadow-md active:scale-95"
                   >
                     🔄 New game
                   </button>
@@ -200,7 +200,7 @@ export default function SportsGame({ title, moduleId, make, opponents, variant, 
                 ))}
               </div>
               <div className="flex w-full gap-3">
-                <button type="button" onClick={() => restart()} className="min-h-16 flex-1 rounded-2xl bg-kid-green text-2xl font-extrabold text-white shadow-md active:scale-95">
+                <button type="button" onClick={() => restart()} className="min-h-16 flex-1 rounded-2xl bg-kid-green text-2xl font-extrabold text-ink shadow-md active:scale-95">
                   🔄 Again
                 </button>
                 <button type="button" onClick={() => router.push("/")} className="min-h-16 flex-1 rounded-2xl bg-kid-blue text-2xl font-extrabold text-white shadow-md active:scale-95">

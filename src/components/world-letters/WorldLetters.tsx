@@ -131,7 +131,7 @@ export default function WorldLetters() {
       aria-label={`Hear ${current.sound} again`}
       className="flex w-full max-w-xl items-center justify-center gap-4 rounded-3xl bg-surface px-4 py-3 shadow-md active:scale-[0.98]"
     >
-      <motion.span key={current.char} initial={reduced ? false : { scale: 0.4, rotate: -8 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 380, damping: 14 }} className={`${font.className} text-8xl leading-tight font-bold text-kid-purple`}>
+      <motion.span key={current.char} initial={reduced ? false : { scale: 0.4, rotate: -8 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 380, damping: 14 }} lang={script.lang} className={`${font.className} text-8xl leading-tight font-bold text-kid-purple`}>
         {current.char}
       </motion.span>
       <span className="flex flex-col items-center gap-1">
@@ -175,7 +175,7 @@ export default function WorldLetters() {
       </div>
       <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Letter set">
         {script.groups.map((g) => (
-          <button key={g.id} type="button" aria-pressed={g.id === group.id} aria-label={g.id} onClick={() => choose({ script: script.id, group: g.id })} className={`${BTN} ${font.className} ${g.id === group.id ? "bg-kid-green text-white" : "bg-surface"}`}>
+          <button key={g.id} type="button" aria-pressed={g.id === group.id} aria-label={g.id} onClick={() => choose({ script: script.id, group: g.id })} className={`${BTN} ${font.className} ${g.id === group.id ? "bg-kid-green text-ink" : "bg-surface"}`}>
             {g.label}
           </button>
         ))}
@@ -184,7 +184,7 @@ export default function WorldLetters() {
       {mode === "learn" ? (
         <>
           {letterCard}
-          <div dir={script.rtl ? "rtl" : "ltr"} className="grid w-full max-w-4xl gap-2 pb-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(5.25rem, 1fr))" }}>
+          <div lang={script.lang} dir={script.rtl ? "rtl" : "ltr"} className="grid w-full max-w-4xl gap-2 pb-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(5.25rem, 1fr))" }}>
             {letters.map((l, i) => (
               <motion.button
                 key={l.char}
@@ -206,7 +206,7 @@ export default function WorldLetters() {
               ◀
             </button>
             <button type="button" onClick={() => say(current)} aria-label="Hear it" className="flex min-h-touch items-center gap-2 rounded-3xl bg-surface px-5 shadow active:scale-95">
-              <span className={`${font.className} text-5xl font-bold`}>{current.char}</span>
+              <span lang={script.lang} className={`${font.className} text-5xl font-bold`}>{current.char}</span>
               {word && !current.value && <span className="text-4xl" aria-hidden>{word.emoji}</span>}
               <span className="text-2xl" aria-hidden>🔊</span>
             </button>

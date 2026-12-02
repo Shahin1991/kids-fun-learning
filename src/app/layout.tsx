@@ -13,9 +13,15 @@ import "./globals.css";
 
 const baloo = Baloo_2({ subsets: ["latin"], variable: "--font-baloo", display: "swap" });
 
+const SITE = "https://kids-learning-hub.shazmax-mass.workers.dev";
+
 export const metadata: Metadata = {
-  title: "Kids Learning Hub",
+  metadataBase: new URL(SITE),
+  title: { default: "Kids Learning Hub", template: "%s | Kids Learning Hub" },
   description: "Fun learning games for ages 2-8, playable offline.",
+  applicationName: "Kids Learning Hub",
+  openGraph: { type: "website", siteName: "Kids Learning Hub", title: "Kids Learning Hub", description: "Fun learning games for ages 2-8, playable offline.", url: "/" },
+  twitter: { card: "summary_large_image", title: "Kids Learning Hub", description: "Fun learning games for ages 2-8, playable offline." },
   appleWebApp: { capable: true, title: "Kids Hub", statusBarStyle: "default" },
 };
 

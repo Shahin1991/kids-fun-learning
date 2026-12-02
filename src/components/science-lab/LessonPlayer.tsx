@@ -143,7 +143,7 @@ export function LessonPlayer({ lesson, moduleId }: { lesson: LabLesson; moduleId
         {step < last ? (
           <button type="button" onClick={() => { setAuto(false); go(step + 1); }} className="h-16 w-24 rounded-3xl bg-kid-blue text-3xl font-extrabold text-white shadow-md active:scale-95" aria-label="Next">▶</button>
         ) : (
-          <motion.button type="button" onClick={() => { setAuto(false); go(0); }} className="h-16 w-24 rounded-3xl bg-kid-green text-3xl font-extrabold text-white shadow-md active:scale-95" aria-label="Watch again" animate={reduced ? undefined : { scale: [1, 1.08, 1] }} transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}>🔁</motion.button>
+          <motion.button type="button" onClick={() => { setAuto(false); go(0); }} className="h-16 w-24 rounded-3xl bg-kid-green text-3xl font-extrabold text-ink shadow-md active:scale-95" aria-label="Watch again" animate={reduced ? undefined : { scale: [1, 1.08, 1] }} transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}>🔁</motion.button>
         )}
       </div>
     </div>

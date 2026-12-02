@@ -58,7 +58,7 @@ export default function SizesPage() {
                   setMode(m);
                   (engine as SizeEngine | null)?.setMode(m);
                 }}
-                className={`min-h-touch rounded-3xl px-6 text-2xl font-bold shadow active:scale-95 ${mode === m ? "bg-kid-green text-white" : "bg-surface/90 text-foreground"}`}
+                className={`min-h-touch rounded-3xl px-6 text-2xl font-bold shadow active:scale-95 ${mode === m ? "bg-kid-green text-ink" : "bg-surface/90 text-foreground"}`}
               >
                 {m === "tap" ? "🐘 Big or Small" : "🪜 Sort Them"}
               </button>

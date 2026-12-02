@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useTheme, type ThemePref } from "@/components/ThemeProvider";
@@ -16,6 +17,7 @@ import { bestMovesOf, bestScoreOf, getAllProgress } from "@/lib/progress/progres
 import { getAllStars } from "@/lib/rewards/RewardManager";
 import type { AppSettings, ProgressRecord } from "@/lib/storage/db";
 import { hashPin, newSalt } from "@/lib/storage/pin";
+import { getDb } from "@/lib/storage/db";
 import { getSettings, updateSettings } from "@/lib/storage/settings";
 
 /** Pending re-lock; a remount straight after (React dev double-mount) cancels it instead of locking. */
@@ -29,7 +31,9 @@ export default function ParentDashboard() {
   const [progress, setProgress] = useState<Record<string, ProgressRecord[]>>({});
   const [stars, setStars] = useState<Record<string, number>>({});
   const [newPin, setNewPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
   const [pinMsg, setPinMsg] = useState("");
+  const [deleting, setDeleting] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [voices, setVoices] = useState<{ name: string; lang: string }[]>([]);
 
@@ -109,10 +113,28 @@ export default function ParentDashboard() {
       setPinMsg("Use 4 to 8 digits.");
       return;
     }
+    if (newPin !== confirmPin) {
+      setPinMsg("The two PINs do not match.");
+      return;
+    }
     const pinSalt = newSalt();
     setSettings(await updateSettings({ pinSalt, pinHash: await hashPin(newPin, pinSalt), pinIsDefault: false }));
     setNewPin("");
+    setConfirmPin("");
     setPinMsg("PIN changed.");
+  };
+
+  /** Two taps (no browser dialog): the first asks, the second erases progress and settings, then returns to a fresh start. */
+  const deleteAll = async () => {
+    if (!deleting) {
+      setDeleting(true);
+      return;
+    }
+    const db = getDb();
+    await Promise.all([db.settings.clear(), db.progress.clear(), db.stars.clear(), db.achievements.clear()]);
+    sessionStorage.removeItem("parent-unlocked");
+    localStorage.removeItem("parent-pin-fails");
+    router.replace("/");
   };
 
   return (
@@ -236,9 +258,25 @@ export default function ParentDashboard() {
             aria-label="New PIN"
             className="min-h-14 rounded-2xl border-2 px-4 text-2xl"
           />
+          <input
+            inputMode="numeric"
+            value={confirmPin}
+            onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
+            aria-label="Type the new PIN again"
+            className="min-h-14 rounded-2xl border-2 px-4 text-2xl"
+          />
           <Button onClick={changePin}>Save</Button>
           <span role="status">{pinMsg}</span>
         </div>
+      </Card>
+
+      <Card>
+        <h2 className="mb-2 text-2xl font-bold">Your data</h2>
+        <p className="mb-2 text-sm">Everything is stored only on this device. <Link href="/privacy" className="underline">Read the privacy notice</Link>.</p>
+        <Button variant={deleting ? "secondary" : "ghost"} onClick={deleteAll}>
+          {deleting ? "Tap again to erase everything" : "🗑️ Delete all data"}
+        </Button>
+        {deleting && <Button variant="ghost" className="ml-2" onClick={() => setDeleting(false)}>Cancel</Button>}
       </Card>
 
       <p className="text-center text-sm opacity-60">

@@ -97,7 +97,7 @@ export default function BlockTowerGame({ onMilestone, onSound, onExit, reducedMo
         >
           👆 Poke
         </button>
-        <button type="button" onClick={() => engineRef.current?.boom()} className={`${PILL} bg-kid-red text-white`}>
+        <button type="button" onClick={() => engineRef.current?.boom()} className={`${PILL} bg-kid-red text-ink`}>
           💥 Boom!
         </button>
       </div>

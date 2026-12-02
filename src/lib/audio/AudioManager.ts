@@ -149,6 +149,17 @@ class AudioManager {
     }
   }
 
+  /** App sent to the background: stop talking and pause the music without changing the saved setting. */
+  suspend() {
+    this.stopSpeech();
+    this.music?.pause();
+  }
+
+  /** Back in the foreground: music carries on if it was switched on. */
+  resume() {
+    if (this.musicEnabled && this.music && !this.music.playing()) this.music.play();
+  }
+
   /** Stops any speech, e.g. when leaving a page or while the play timer's "Time is up" screen shows. */
   stopSpeech() {
     this.speechGen++;

@@ -83,7 +83,7 @@ export default function ParadeGame({ onPrompt, onCorrect, onWrong, onExit, reduc
         <button type="button" aria-pressed={mode === "letters"} onClick={() => pick("letters")} className={`${PILL} ${mode === "letters" ? "bg-kid-blue text-white" : "bg-surface/90 text-foreground"}`}>
           🔤 Letters
         </button>
-        <button type="button" aria-pressed={mode === "numbers"} onClick={() => pick("numbers")} className={`${PILL} ${mode === "numbers" ? "bg-kid-green text-white" : "bg-surface/90 text-foreground"}`}>
+        <button type="button" aria-pressed={mode === "numbers"} onClick={() => pick("numbers")} className={`${PILL} ${mode === "numbers" ? "bg-kid-green text-ink" : "bg-surface/90 text-foreground"}`}>
           🔢 Numbers
         </button>
       </div>

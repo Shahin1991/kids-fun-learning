@@ -72,7 +72,7 @@ function Choices({ choices, onPick, wobble, right }: { choices: number[]; onPick
     <div className="flex justify-center gap-3">
       {choices.map((c) => (
         <ShakeOnWrong key={c} trigger={wobble[c] ?? 0}>
-          <button type="button" onClick={() => onPick(c)} className={`h-20 w-20 rounded-3xl text-4xl font-extrabold shadow-md active:scale-90 ${right === c ? "bg-kid-green text-white ring-4 ring-kid-yellow" : "bg-surface"}`}>
+          <button type="button" onClick={() => onPick(c)} className={`h-20 w-20 rounded-3xl text-4xl font-extrabold shadow-md active:scale-90 ${right === c ? "bg-kid-green text-ink ring-4 ring-kid-yellow" : "bg-surface"}`}>
             {c}
           </button>
         </ShakeOnWrong>

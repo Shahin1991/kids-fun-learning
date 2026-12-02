@@ -262,7 +262,7 @@ export default function TallyCharts() {
           <div className="flex flex-wrap justify-center gap-3">
             {q.choices.map((c) => (
               <ShakeOnWrong key={String(c)} trigger={wobble[`q${c}`] ?? 0}>
-                <button type="button" onClick={() => answer(c)} className={`flex h-20 min-w-20 items-center justify-center gap-1 rounded-3xl px-3 text-4xl font-extrabold shadow-md active:scale-90 ${answered === c ? "bg-kid-green text-white ring-4 ring-kid-yellow" : "bg-surface"}`}>
+                <button type="button" onClick={() => answer(c)} className={`flex h-20 min-w-20 items-center justify-center gap-1 rounded-3xl px-3 text-4xl font-extrabold shadow-md active:scale-90 ${answered === c ? "bg-kid-green text-ink ring-4 ring-kid-yellow" : "bg-surface"}`}>
                   {typeof c === "string" ? (
                     <>
                       <span aria-hidden>{kindById(c).emoji}</span>
