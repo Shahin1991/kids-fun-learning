@@ -13,6 +13,8 @@ export interface AppSettings {
   musicEnabled: boolean;
   /** null = follow the OS preference */
   reducedMotion: boolean | null;
+  /** Calm mode from the home header: reduced motion plus music off; missing means off. */
+  calm?: boolean;
   pinHash: string;
   pinSalt: string;
   pinIsDefault: boolean;

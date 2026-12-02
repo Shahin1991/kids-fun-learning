@@ -8,6 +8,7 @@ import { useSetMotionOverride } from "@/components/ReducedMotionProvider";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { HomeButton } from "@/components/HomeButton";
+import { InstallCard, VitalsCard } from "@/components/ParentDeviceCards";
 import { PageContainer } from "@/components/PageContainer";
 import { MODULES } from "@/data/modules";
 import { audioManager } from "@/lib/audio/AudioManager";
@@ -269,6 +270,9 @@ export default function ParentDashboard() {
           <span role="status">{pinMsg}</span>
         </div>
       </Card>
+
+      <InstallCard />
+      <VitalsCard />
 
       <Card>
         <h2 className="mb-2 text-2xl font-bold">Your data</h2>

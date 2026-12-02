@@ -9,6 +9,8 @@ import { AgePicker } from "./AgePicker";
 import { getSettings } from "@/lib/storage/settings";
 import { AgeGroupSection } from "./AgeGroupSection";
 import { LogoLongPress } from "./LogoLongPress";
+import { LogoMark } from "@/lib/branding/brand-mark";
+import { CalmToggle } from "./CalmToggle";
 import { MusicToggle } from "./MusicToggle";
 import { PageContainer } from "./PageContainer";
 import { SoundToggle } from "./SoundToggle";
@@ -59,12 +61,16 @@ export function HomeScreen() {
 
   return (
     <PageContainer>
-      <header className="flex items-center justify-between gap-2">
+      <header className="flex flex-wrap items-center justify-between gap-2">
         <LogoLongPress>
-          <span className="text-2xl font-extrabold leading-tight text-toddler-dark sm:text-4xl">🌈 Kids Learning Hub</span>
+          <span className="flex items-center gap-2 text-2xl font-extrabold leading-tight text-toddler-dark sm:gap-3 sm:text-4xl">
+            <LogoMark size={48} rounded />
+            Kids Learning Hub
+          </span>
         </LogoLongPress>
         <div className="flex shrink-0 gap-1.5 sm:gap-2">
           <ThemeToggle />
+          <CalmToggle />
           <MusicToggle />
           <SoundToggle />
           <Link

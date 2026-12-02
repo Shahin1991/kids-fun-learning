@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Baloo_2 } from "next/font/google";
+import { AppDiagnostics } from "@/components/AppDiagnostics";
 import { AudioProvider } from "@/components/AudioProvider";
 import { BadgeToast } from "@/components/BadgeToast";
 import { GameContextMenuGuard } from "@/components/GameContextMenuGuard";
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ModuleGate />
         <PlayTimerGuard />
         <ServiceWorkerRegistration />
+        <AppDiagnostics />
       </body>
     </html>
   );

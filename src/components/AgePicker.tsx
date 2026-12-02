@@ -46,7 +46,7 @@ export function AgePicker({ onPick, onClose }: { onPick: (c: AgeChoice) => void;
             >
               <span className="text-6xl" aria-hidden>{o.icon}</span>
               <span className="text-3xl font-extrabold leading-none">{o.label}</span>
-              <span className="text-base font-bold opacity-80">{o.sub}</span>
+              <span className="text-base font-bold">{o.sub}</span>
             </motion.button>
           ))}
         </div>
