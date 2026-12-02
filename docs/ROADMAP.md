@@ -2,7 +2,7 @@
 
 All modules from requirement.md are implemented. Remaining ideas:
 
-- Tap-to-place alternative to dragging (shapes, sizes, balance scale).
+- Tap-to-place alternative to dragging: done for shapes, sizes and balance scale; still open for Color Blocks, Color Connect, Magna Tiles, Block Tower and Dress-up.
 - Artwork (Twemoji, public/art) covers animals, vehicles, flags, places and science; extend `scripts/fetch-art.mjs` for more.
 - Speech fallback where `speechSynthesis` is missing.
 - Math Racer: more question types; Road Runner: difficulty tuning on real devices.

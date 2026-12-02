@@ -78,6 +78,9 @@ export class BalanceGameModule {
   private raycaster = new THREE.Raycaster();
   private pointer = new THREE.Vector2();
   private dragging: Block | null = null;
+  /** Tap-to-place: a tray block picked with a plain tap, waiting for a tap on the left or right side. */
+  private selected: Block | null = null;
+  private downAt: { x: number; y: number; t: number } | null = null;
   private dragPlane = new THREE.Plane();
   private dragOffset = new THREE.Vector3();
 
@@ -140,6 +143,7 @@ export class BalanceGameModule {
       this.disposeBlock(this.dragging);
       this.dragging = null;
     }
+    this.selected = null;
     this.moves = 0;
     this.celebrated = false;
     this.balancedFor = 0;
@@ -311,6 +315,7 @@ export class BalanceGameModule {
   }
 
   private disposeBlock(b: Block) {
+    if (this.selected === b) this.selected = null;
     this.scene.remove(b.mesh);
     b.mesh.geometry.dispose();
     (b.mesh.material as THREE.Material[]).forEach((m, i, arr) => {
@@ -367,8 +372,22 @@ export class BalanceGameModule {
     this.setPointer(e);
     const pickables = [...this.tray, ...this.pans.left.blocks, ...this.pans.right.blocks].filter((b) => !b.locked).map((b) => b.mesh);
     const hit = this.raycaster.intersectObjects(pickables, false)[0];
-    if (!hit) return;
+    this.downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
+    this.lastX = e.clientX;
+    this.lastY = e.clientY;
+    if (!hit) {
+      // Tap-to-place: with a block selected, a tap on the left or right half of the scene puts it on that pan.
+      const sel = this.selected;
+      if (sel) {
+        const r = this.renderer.domElement.getBoundingClientRect();
+        this.selected = null;
+        sel.from = "tray";
+        this.drop(sel, e.clientX - r.left < r.width / 2 ? this.pans.left : this.pans.right);
+      }
+      return;
+    }
     const block = hit.object.userData.ref as Block;
+    if (this.selected === block) this.selected = null;
     this.dragging = block;
     block.from = block.where === "drag" ? "tray" : block.where;
     block.where = "drag";
@@ -388,7 +407,12 @@ export class BalanceGameModule {
     }
   };
 
+  private lastX = 0;
+  private lastY = 0;
+
   private onMove = (e: PointerEvent) => {
+    this.lastX = e.clientX;
+    this.lastY = e.clientY;
     if (!this.dragging) return;
     this.setPointer(e);
     const p = new THREE.Vector3();
@@ -404,6 +428,24 @@ export class BalanceGameModule {
     if (!b) return;
     this.dragging = null;
     this.updateRing(null);
+    const d = this.downAt;
+    this.downAt = null;
+    const wasTap = d !== null && performance.now() - d.t < 450 && Math.hypot(this.lastX - d.x, this.lastY - d.y) < 12;
+    if (wasTap && b.from === "tray") {
+      // A plain tap selects the block (tap it again to un-select) instead of dropping it anywhere.
+      b.where = "tray";
+      this.selected = this.selected === b ? null : b;
+      this.tone("pickup", b.value);
+      return;
+    }
+    if (wasTap) {
+      // A plain tap on a block already in a pan takes it out, like dropping it back on the table.
+      this.disposeBlock(b);
+      this.moves++;
+      this.tone("drop", b.value);
+      this.onWeightsChanged();
+      return;
+    }
     const pan = this.panUnder(b.mesh.position);
     if (pan) {
       this.drop(b, pan);
@@ -546,6 +588,7 @@ export class BalanceGameModule {
       b.mesh.scale.set(1 - k * 0.6, 1 + k, 1 - k * 0.6);
     }
     if (this.dragging) this.dragging.mesh.scale.setScalar(1.08);
+    if (this.selected) this.selected.mesh.scale.setScalar(1.15 + Math.sin(now / 160) * 0.04);
 
     if (this.ringTarget) {
       this.ring.position.set(this.ringTarget.group.position.x, this.ringTarget.group.position.y - HANG + 0.12, 0);

@@ -29,7 +29,7 @@ Status key: `[ ]` not verified · `[~]` implemented, still to verify in a browse
 - [~] 9. Defer service-worker reload (IMPLEMENTED, verify: update now applies only on the home screen or when the app is hidden; test an update while in a game)
 - [~] 10. Security headers and CSP in `public/_headers` (IMPLEMENTED, verify: nosniff, referrer, permissions-policy and `frame-ancestors 'none'` only; a full CSP is not added (inline scripts, untested against the relay))
 - [ ] 11. Parent-only install card (Chromium prompt, iOS steps)
-- [ ] 12. Tap-to-place alternative to dragging in toddler games (WCAG 2.5.7)
+- [~] 12. Tap-to-place alternative to dragging in toddler games (WCAG 2.5.7) (IMPLEMENTED, verify on a touch device: shapes and Big/Small sort already accepted a tap; balance scale now has tap a block, then tap the left or right half; tap a placed block to remove it. Not covered: Color Blocks, Color Connect, Magna Tiles, Block Tower, Dress-up)
 - [~] 13. Contrast audit of pastel token pairs (IMPLEMENTED, verify: white on green/red buttons switched to dark text; kid-blue darkened to #3b82f6. Toddler-dark/early-dark/advanced-dark text on the page background measure 3.3-3.8:1 and are still to check)
 - [~] 14. Canvas games: `role="img"`, `aria-label`, visible instruction (IMPLEMENTED, verify: most canvases already had labels (checked: road-runner, colouring, fruit merge, rangoli, globe, tracer))
 - [~] 15. Pause speech and music when hidden and on navigation (IMPLEMENTED, verify: speech stops and music pauses when the app is hidden; resumes on return)

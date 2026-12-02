@@ -65,7 +65,7 @@ export default function BalanceScaleGame({ sharedAudioCtx, mode = "sandbox", tar
     ? "Balanced! 🎉"
     : mode === "challenge"
       ? `Left: ${state.left} | Right: ${state.right > 0 ? state.right : "?"}`
-      : "Make both sides equal";
+      : "Make both sides equal: drag a block, or tap it and then tap a side";
 
   return (
     <div ref={containerRef} className={`relative touch-none overflow-hidden ${className}`} style={{ position: "relative", overflow: "hidden", touchAction: "none" }}>
