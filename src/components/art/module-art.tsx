@@ -1,4 +1,7 @@
 import type { ReactNode } from "react";
+import { ADVANCED_ART } from "./module-art-advanced";
+import { EARLY_ART } from "./module-art-early";
+import { OTHERS_ART } from "./module-art-others";
 import { Face, INK, Svg, o } from "./illustrations";
 
 /** One drawn picture per module (100x100), keyed by module id. Modules without one fall back to their emoji. */
@@ -138,6 +141,9 @@ const colouring = () => (
 );
 
 export const MODULE_ART: Record<string, () => ReactNode> = {
+  ...EARLY_ART,
+  ...ADVANCED_ART,
+  ...OTHERS_ART,
   animals, colors, shapes, "tap-fun": tapFun, sizes, emotions, "balloon-pop": balloonPop, "music-maker": musicMaker,
   "peekaboo-farm": peekaboo, "car-wash": carWash, "dress-up": dressUp, colouring,
 };

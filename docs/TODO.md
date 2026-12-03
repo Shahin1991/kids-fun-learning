@@ -156,16 +156,23 @@ Thinkrolls' buoyancy puzzles ([Fatherly](https://www.fatherly.com/gear/the-best-
 
 ## Drawn module icons (home-screen badges)
 
-The module cards show a sticker-style badge (`src/components/ModuleIcon.tsx`). A module with an
-entry in `MODULE_ART` (`src/components/art/module-art.tsx`) gets a drawn picture; the rest still
-show their emoji. Done: all 12 toddler (2-3 years) modules.
+Done: every module has a drawn icon on its sticker badge (`src/components/ModuleIcon.tsx`).
+The pictures live in `src/components/art/module-art.tsx` (toddler) plus `module-art-early.tsx`,
+`module-art-advanced.tsx` and `module-art-others.tsx`. A test fails if a module has no icon, so a
+new module needs an entry in one of those files.
 
-Still to draw, one group at a time (add an SVG per module id, in the same storybook style as
-`src/components/art/illustrations.tsx`):
+Still to do:
 
-- [ ] 4-6 years (28 modules), the largest group
-- [ ] 7-8 years (25 modules)
-- [ ] Other Games (11 modules)
+- [ ] Look at the icons on a real phone in dark mode and at the small "Keep playing" size (68px).
+- [ ] The Hindi & Arabic icon's letters are a little cramped; redraw with more room.
 
-Check each batch in Chrome on the home screen, in dark mode too, and keep the picture readable at
-about 70px wide. The "Together" modules live in their own home section but are drawn from the same lists.
+## Car Wash: ideas not built yet
+
+Built: tap-the-sparkles shine step, squash as the car gets cleaner, idle prompt, swelling foam,
+water spray, scrub/hiss/horn sounds, a rainbow, a horn button, and a fire truck and police car.
+
+- [ ] Brush rollers and a drive-through tunnel (tap a big button, spinning brushes clean a strip).
+- [ ] Mud variety: different mud shapes, and a bug or leaf hiding under the mud.
+- [ ] A vehicle chooser row (big buttons) instead of cycling through the cars.
+- [ ] A tractor.
+- [ ] Polly clips for "Oh no, a muddy fire truck!" and "Oh no, a muddy police car!": run `npm run voice`.

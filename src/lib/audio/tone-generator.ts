@@ -113,10 +113,10 @@ export function renderBell(freq: number, seconds = 0.9): string {
 }
 
 /** Sports effects: a ball "clack", a wooden knock, a dart/arrow thud, a throw whoosh and a pocket plunk. */
-export type SfxName = "clack" | "knock" | "thud" | "whoosh" | "plunk";
+export type SfxName = "clack" | "knock" | "thud" | "whoosh" | "plunk" | "scrub" | "hiss" | "horn";
 
 export function renderSfxSamples(name: SfxName, rand: () => number = Math.random): Float32Array {
-  const dur = { clack: 0.08, knock: 0.14, thud: 0.16, whoosh: 0.32, plunk: 0.24 }[name];
+  const dur = { clack: 0.08, knock: 0.14, thud: 0.16, whoosh: 0.32, plunk: 0.24, scrub: 0.14, hiss: 0.2, horn: 0.42 }[name];
   const n = Math.floor(SAMPLE_RATE * dur);
   const out = new Float32Array(n);
   let lp = 0;
@@ -141,6 +141,20 @@ export function renderSfxSamples(name: SfxName, rand: () => number = Math.random
       low += f * band;
       const k = t / dur;
       v = band * Math.sin(Math.PI * k) * 0.9;
+    } else if (name === "scrub") {
+      // A sponge squeaking over wet paint: a rising squeak over soft, wet noise
+      const k = t / dur;
+      lp += 0.3 * (noise - lp);
+      v = (Math.sin(2 * Math.PI * (1500 + 500 * k) * t) * 0.45 + lp * 0.9) * Math.sin(Math.PI * k);
+    } else if (name === "hiss") {
+      // Water spray: airy noise with the lows taken out, swelling and fading
+      lp += 0.5 * (noise - lp);
+      v = (noise - lp) * Math.sin((Math.PI * t) / dur) * 0.8;
+    } else if (name === "horn") {
+      // Beep beep: two short, friendly toots
+      const f = t < 0.18 ? 440 : 554;
+      const on = t < 0.15 || (t >= 0.2 && t < 0.38);
+      v = on ? Math.tanh(2.2 * Math.sin(2 * Math.PI * f * t)) * 0.5 : 0;
     } else {
       // Plunk: a falling hollow tone as the ball drops into the pocket.
       const f = 320 * Math.exp(-t * 5);

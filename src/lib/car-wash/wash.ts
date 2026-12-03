@@ -8,6 +8,8 @@ export interface Car {
   color: string;
   /** Darker shade for trim and shadows */
   trim: string;
+  /** Extra drawing on top of the body shape */
+  deco?: "police" | "fire";
 }
 
 /** Car body outlines in a 400 x 240 box, shared by the SVG drawing and the canvas mud mask (Path2D). */
@@ -35,7 +37,9 @@ export const CARS: Car[] = [
   { kind: "hatch", name: "car", color: "#ff6b6b", trim: "#c94545" },
   { kind: "pickup", name: "truck", color: "#4d96ff", trim: "#2f6fcf" },
   { kind: "bus", name: "bus", color: "#ffd93d", trim: "#d9a91b" },
+  { kind: "bus", name: "fire truck", color: "#ef4b3f", trim: "#a82a22", deco: "fire" },
   { kind: "hatch", name: "car", color: "#6bcb77", trim: "#3f9a4c" },
+  { kind: "hatch", name: "police car", color: "#f4f6fb", trim: "#4d6bd6", deco: "police" },
   { kind: "pickup", name: "truck", color: "#ff9f43", trim: "#cf7420" },
   { kind: "hatch", name: "car", color: "#b583ff", trim: "#8656d1" },
 ];

@@ -43,6 +43,25 @@ function CarBody({ car }: { car: Car }) {
       {car.kind === "bus" &&
         [50, 104, 158, 212, 266].map((x) => <rect key={x} x={x} y={58} width={42} height={44} rx={8} fill="#cfefff" stroke={car.trim} strokeWidth={4} />)}
       {car.kind === "bus" && <path d="M326 58 L350 58 Q366 60 368 84 L368 102 L326 102 Z" fill="#cfefff" stroke={car.trim} strokeWidth={4} />}
+      {car.deco === "fire" && (
+        <>
+          {/* A ladder along the roof, a siren light and a hose reel */}
+          <rect x={52} y={26} width={250} height={12} rx={3} fill="#d9dde6" stroke={car.trim} strokeWidth={3} />
+          {[72, 100, 128, 156, 184, 212, 240, 268].map((x) => <line key={x} x1={x} y1={26} x2={x} y2={38} stroke={car.trim} strokeWidth={3} />)}
+          <rect x={330} y={26} width={26} height={14} rx={6} fill="#4dc3ff" stroke={car.trim} strokeWidth={3} />
+          <circle cx={150} cy={134} r={20} fill="#ffd93d" stroke={car.trim} strokeWidth={4} />
+          <circle cx={150} cy={134} r={8} fill={car.trim} />
+        </>
+      )}
+      {car.deco === "police" && (
+        <>
+          {/* A light bar on the roof and a blue door stripe */}
+          <rect x={196} y={38} width={34} height={14} rx={5} fill="#ff4d4d" stroke={car.trim} strokeWidth={3} />
+          <rect x={230} y={38} width={34} height={14} rx={5} fill="#4d8dff" stroke={car.trim} strokeWidth={3} />
+          <rect x={40} y={130} width={320} height={12} fill={car.trim} opacity={0.85} />
+          <path d="M214 130 l8 -10 l8 10 z" fill="#ffd93d" />
+        </>
+      )}
       <rect x={car.kind === "bus" ? 360 : 358} y={124} width={16} height={14} rx={5} fill="#fff6b0" stroke={car.trim} strokeWidth={3} />
       <rect x={22} y={156} width={358} height={14} rx={7} fill={car.trim} />
     </svg>
@@ -143,20 +162,41 @@ function CarFace({ car, mood, look, glint, reduced }: { car: Car; mood: Mood; lo
   );
 }
 
-/** A few soap bubbles around a point (in car units). */
-function drawBubbles(g: CanvasRenderingContext2D, x: number, y: number) {
+/** A soap bubble in car units, and a few of them scattered around a point. */
+interface Bubble {
+  x: number;
+  y: number;
+  r: number;
+}
+const newBubbles = (x: number, y: number): Bubble[] =>
+  Array.from({ length: 3 }, () => {
+    const a = Math.random() * Math.PI * 2;
+    const d = Math.random() * 26;
+    return { x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, r: 6 + Math.random() * 10 };
+  });
+
+function drawBubble(g: CanvasRenderingContext2D, b: Bubble, r: number) {
   g.fillStyle = "rgba(255,255,255,0.92)";
   g.strokeStyle = "rgba(160,200,255,0.9)";
   g.lineWidth = 1.5;
-  for (let i = 0; i < 3; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const d = Math.random() * 26;
-    g.beginPath();
-    g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 6 + Math.random() * 10, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
-  }
+  g.beginPath();
+  g.arc(b.x, b.y, r, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
 }
+
+/** Bubbles swell to full size over this long */
+const GROW_MS = 280;
+/** A droplet of the shower spray, in car units */
+interface Drop {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+}
+const GRAVITY = 900;
+const RAINBOW = ["#ff6b6b", "#ff9f43", "#ffd93d", "#6bcb77", "#3b82f6", "#9b51e0"];
 
 /** Wipes a layer along a stroke (car units). */
 function wipe(g: CanvasRenderingContext2D, from: { x: number; y: number }, to: { x: number; y: number }, width: number) {
@@ -232,6 +272,14 @@ export default function CarWash() {
   /** The last rub point (car units), so a fast swipe wipes the whole way and not just dots */
   const lastPt = useRef<{ x: number; y: number } | null>(null);
   const fxId = useRef(0);
+  const spray = useRef<HTMLCanvasElement>(null);
+  /** Bubbles still swelling, and spray droplets in flight (drawn by one animation loop) */
+  const growing = useRef<(Bubble & { t0: number })[]>([]);
+  const drops = useRef<Drop[]>([]);
+  const pointerRef = useRef<{ cx: number; cy: number } | null>(null);
+  /** Distance rubbed since the last squeak, so the sound follows the finger */
+  const sndDist = useRef(0);
+  const leaveFn = useRef<(() => void) | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const phaseRef = useRef(phase);
   useEffect(() => {
@@ -250,6 +298,71 @@ export default function CarWash() {
     }, 1000);
     return () => clearInterval(id);
   }, [working]);
+  // One animation loop while scrubbing or rinsing: swelling bubbles on the foam layer, spray droplets above the car
+  useEffect(() => {
+    if (!working) return;
+    let raf = 0;
+    let last = 0;
+    const sprayEl = spray.current;
+    const body = new Path2D(BODY[car.kind]);
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - (last || now)) / 1000);
+      last = now;
+      const fc = foam.current;
+      if (fc && growing.current.length) {
+        const g = fc.getContext("2d")!;
+        g.save();
+        g.scale(fc.width / 400, fc.width / 400);
+        g.clip(body);
+        growing.current = growing.current.filter((b) => {
+          // A pointer event can be stamped a hair after the frame that draws it, so never go below 0
+          const a = Math.max(0, Math.min(1, (now - b.t0) / GROW_MS));
+          drawBubble(g, b, b.r * (1 - Math.pow(1 - a, 3)));
+          return a < 1;
+        });
+        g.restore();
+      }
+      const sc = spray.current;
+      if (sc) {
+        const g = sc.getContext("2d")!;
+        g.clearRect(0, 0, sc.width, sc.height);
+        const pt = pointerRef.current;
+        if (phaseRef.current === "rinse" && rubbing.current && pt && !reduced) {
+          // A fan of water from the shower head, arcing down onto the finger
+          const nx = Math.min(360, pt.cx + 50);
+          const ny = pt.cy - 100;
+          for (let i = 0; i < 3; i++) {
+            const T = 0.35 + Math.random() * 0.1;
+            const tx = pt.cx + (Math.random() - 0.5) * 36;
+            const ty = pt.cy + (Math.random() - 0.5) * 12;
+            drops.current.push({ x: nx, y: ny, vx: (tx - nx) / T, vy: (ty - ny) / T - 0.5 * GRAVITY * T, life: 1 });
+          }
+        }
+        const k = sc.width / 400;
+        drops.current = drops.current.filter((d) => {
+          d.x += d.vx * dt;
+          d.vy += GRAVITY * dt;
+          d.y += d.vy * dt;
+          d.life -= dt / 0.4;
+          if (d.life <= 0 || d.y > 240) return false;
+          g.fillStyle = `rgba(110,196,255,${Math.min(1, d.life + 0.3) * 0.85})`;
+          g.beginPath();
+          g.arc(d.x * k, d.y * k, 4 * k, 0, Math.PI * 2);
+          g.fill();
+          return true;
+        });
+        drops.current = drops.current.slice(-120);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      growing.current = [];
+      drops.current = [];
+      sprayEl?.getContext("2d")?.clearRect(0, 0, sprayEl.width, sprayEl.height);
+    };
+  }, [working, car, reduced]);
   const later = (fn: () => void, ms: number) => timers.current.push(setTimeout(fn, ms));
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
@@ -282,7 +395,8 @@ export default function CarWash() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = Math.round(el.clientWidth * dpr);
     const h = Math.round((w * 240) / 400);
-    for (const c of [m, f]) {
+    for (const c of [m, f, spray.current]) {
+      if (!c) continue;
       c.width = w;
       c.height = h;
       c.getContext("2d")!.clearRect(0, 0, w, h);
@@ -311,6 +425,9 @@ export default function CarWash() {
     setCheer(false);
     setNudge(false);
     tier.current = 0;
+    growing.current = [];
+    drops.current = [];
+    leaveFn.current = null;
     gotCount.current = 0;
     shined.current = false;
     later(() => setDriving(false), reduced ? 0 : DRIVE_MS);
@@ -338,37 +455,53 @@ export default function CarWash() {
   const rub = (e: React.PointerEvent) => {
     const p = local(e);
     setPointer(p);
+    pointerRef.current = p;
     const ph = phaseRef.current;
     if (!rubbing.current || (ph !== "scrub" && ph !== "rinse")) return;
     lastRub.current = e.timeStamp;
     if (nudge) setNudge(false);
     const k = scale();
-    const body = new Path2D(BODY[car.kind]);
+    const from = lastPt.current ?? { x: p.cx, y: p.cy };
+    const dist = Math.hypot(p.cx - from.x, p.cy - from.y);
+    sndDist.current += dist;
     moves.current++;
     if (ph === "scrub") {
       const g = mud.current!.getContext("2d")!;
       g.save();
       g.scale(k, k);
-      wipe(g, lastPt.current ?? { x: p.cx, y: p.cy }, { x: p.cx, y: p.cy }, 60);
+      wipe(g, from, { x: p.cx, y: p.cy }, 60);
       g.restore();
-      const fg = foam.current!.getContext("2d")!;
-      fg.save();
-      fg.scale(k, k);
-      fg.clip(body);
-      const from = lastPt.current ?? { x: p.cx, y: p.cy };
-      const steps = Math.max(1, Math.round(Math.hypot(p.cx - from.x, p.cy - from.y) / 22));
-      for (let i = 1; i <= steps; i++) drawBubbles(fg, from.x + ((p.cx - from.x) * i) / steps, from.y + ((p.cy - from.y) * i) / steps);
-      fg.restore();
+      // Soap bubbles swell up where the sponge goes (all at once when motion is reduced)
+      const steps = Math.max(1, Math.round(dist / 22));
+      const made: Bubble[] = [];
+      for (let i = 1; i <= steps; i++) made.push(...newBubbles(from.x + ((p.cx - from.x) * i) / steps, from.y + ((p.cy - from.y) * i) / steps));
+      if (reduced) {
+        const fg = foam.current!.getContext("2d")!;
+        fg.save();
+        fg.scale(k, k);
+        fg.clip(new Path2D(BODY[car.kind]));
+        made.forEach((b) => drawBubble(fg, b, b.r));
+        fg.restore();
+      } else {
+        growing.current = [...growing.current, ...made.map((b) => ({ ...b, t0: e.timeStamp }))].slice(-150);
+      }
       if (moves.current % 5 === 0) spawn("bubble", p.x, p.y - 20);
-      if (moves.current % 9 === 0) audioManager.playPop(moves.current);
+      if (sndDist.current > 60) {
+        sndDist.current = 0;
+        audioManager.playSfx("scrub", Math.min(1, 0.4 + dist / 40));
+      }
     } else {
       const g = foam.current!.getContext("2d")!;
       g.save();
       g.scale(k, k);
-      wipe(g, lastPt.current ?? { x: p.cx, y: p.cy }, { x: p.cx, y: p.cy }, 72);
+      wipe(g, from, { x: p.cx, y: p.cy }, 72);
       g.restore();
       if (moves.current % 2 === 0) spawn("drop", p.x - 10, p.y + 18);
-      if (moves.current % 14 === 0) audioManager.playSfx("whoosh", 0.35);
+      if (sndDist.current > 80) {
+        sndDist.current = 0;
+        audioManager.playSfx("hiss", Math.min(1, 0.35 + dist / 60));
+      }
+      if (moves.current % 6 === 0) audioManager.playPop(moves.current);
     }
     lastPt.current = { x: p.cx, y: p.cy };
     if (moves.current % 8 === 0) progress();
@@ -414,12 +547,17 @@ export default function CarWash() {
     if (n % STAR_EVERY !== 0) audioManager.play("reward");
     audioManager.speak(`Sparkly clean! Beep beep! Thank you!`);
     if (n % STAR_EVERY === 0) void finishActivity(MODULE_ID, { score: n });
-    later(() => {
+    // The child can beep the horn to drive off; otherwise the car leaves by itself
+    const leave = () => {
+      if (!leaveFn.current) return;
+      leaveFn.current = null;
       setPhase("leave");
       setDriving(true);
       audioManager.playSfx("whoosh", 0.6);
-    }, 2500);
-    later(() => setCount(n), reduced ? 2800 : 3900);
+      later(() => setCount(n), reduced ? 300 : 1400);
+    };
+    leaveFn.current = leave;
+    later(leave, 5000);
   };
 
   const progress = () => {
@@ -544,7 +682,10 @@ export default function CarWash() {
             rubbing.current = false;
             setHeld(false);
           }}
-          onPointerLeave={() => setPointer(null)}
+          onPointerLeave={() => {
+            setPointer(null);
+            pointerRef.current = null;
+          }}
           role="img"
           aria-label={`A ${car.name} to wash. Rub it clean.`}
         >
@@ -556,6 +697,7 @@ export default function CarWash() {
             <CarBody car={car} />
             <canvas ref={mud} className="pointer-events-none absolute inset-0 h-full w-full" />
             <canvas ref={foam} className="pointer-events-none absolute inset-0 h-full w-full" />
+            <canvas ref={spray} className="pointer-events-none absolute inset-0 h-full w-full" />
             <CarFace car={car} mood={mood} look={pointer && { x: pointer.cx, y: pointer.cy }} glint={phase === "shine"} reduced={reduced} />
             </motion.div>
           </motion.div>
@@ -575,6 +717,27 @@ export default function CarWash() {
                 💨
               </motion.span>
             ))}
+          {!reduced && phase === "shine" && (
+            // A rainbow arches over the clean car, then fades
+            <svg viewBox="0 0 400 240" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+              {RAINBOW.map((c, i) => {
+                const r = 178 - i * 9;
+                return (
+                  <motion.path
+                    key={c}
+                    d={`M${200 - r} 172 A${r} ${r} 0 0 1 ${200 + r} 172`}
+                    stroke={c}
+                    strokeWidth={9}
+                    strokeLinecap="round"
+                    fill="none"
+                    initial={{ pathLength: 0, opacity: 0.85 }}
+                    animate={{ pathLength: 1, opacity: [0.85, 0.85, 0] }}
+                    transition={{ pathLength: { duration: 0.9, delay: i * 0.08, ease: "easeOut" }, opacity: { duration: 3, times: [0, 0.7, 1], delay: 0.5 } }}
+                  />
+                );
+              })}
+            </svg>
+          )}
           {phase === "shine" &&
             sparkles.map((sp, i) => (
               <motion.button
@@ -675,6 +838,21 @@ export default function CarWash() {
           ✨
         </StepBadge>
       </div>
+      {phase === "shine" && cheer && (
+        <motion.button
+          type="button"
+          initial={reduced ? false : { scale: 0 }}
+          animate={{ scale: 1 }}
+          transition={{ type: "spring", stiffness: 500, damping: 14 }}
+          className="min-h-touch rounded-full bg-kid-orange px-8 py-3 text-3xl font-extrabold text-white shadow-lg active:scale-95"
+          onClick={() => {
+            audioManager.playSfx("horn");
+            leaveFn.current?.();
+          }}
+        >
+          📯 Beep beep!
+        </motion.button>
+      )}
     </div>
   );
 }
