@@ -4,7 +4,7 @@ The animal calls in `animals/` come from Wikimedia Commons.
 
 | File here | Original recording | By | Licence |
 |---|---|---|---|
-| `animals/cat.m4a` | [Meow of a Siamese cat - freemaster2.wav](https://commons.wikimedia.org/wiki/File:Meow_of_a_Siamese_cat_-_freemaster2.wav) | freemaster2 | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) |
+| `animals/cat.m4a` | [Maullido de gata hembra joven.ogg](https://commons.wikimedia.org/wiki/File:Maullido_de_gata_hembra_joven.ogg) | George Miquilena | [CC0](http://creativecommons.org/publicdomain/zero/1.0/deed.en) |
 | `animals/cow.m4a` | [Mudchute cow 1.ogg](https://commons.wikimedia.org/wiki/File:Mudchute_cow_1.ogg) | Secretlondon | [CC BY-SA 3.0](http://creativecommons.org/licenses/by-sa/3.0/) |
 | `animals/duck.m4a` | [Anas platyrhynchos - Mallard - XC62258.ogg](https://commons.wikimedia.org/wiki/File:Anas_platyrhynchos_-_Mallard_-_XC62258.ogg) | Jonathon Jongsma | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) |
 | `animals/pig.m4a` | [Pig grunt - Erdie.ogg](https://commons.wikimedia.org/wiki/File:Pig_grunt_-_Erdie.ogg) | erdie | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0) |
