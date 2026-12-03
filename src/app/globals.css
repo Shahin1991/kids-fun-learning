@@ -118,6 +118,12 @@ html[data-reduced-motion="true"] *::after {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-14px); }
 }
+@keyframes icon-bob {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-4px) scale(1.04); }
+}
+.module-icon { animation: icon-bob 2.8s ease-in-out infinite; }
+
 .animate-float { animation: float 3s ease-in-out infinite; }
 
 @keyframes road-scroll {

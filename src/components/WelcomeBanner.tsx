@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ModuleIcon } from "./ModuleIcon";
 import { useEffect, useState } from "react";
 import { HOME_SECTION_LABELS, HOME_SECTION_ORDER, MODULES, type HomeSection, type LearningModule } from "@/data/modules";
 import type { AgeChoice } from "@/lib/age-pref";
@@ -70,7 +71,7 @@ export function WelcomeBanner({ hidden, age, ageLabel, onJump, onChangeAge }: { 
             {recent.map((m) => (
               <TapBounce key={m.id}>
                 <Link href={m.route} className="flex min-h-touch flex-col items-center gap-1 rounded-2xl bg-surface p-2 text-center shadow" style={{ borderBottom: `6px solid var(--color-${m.colorToken})` }}>
-                  <span className="text-5xl" aria-hidden>{m.icon}</span>
+                  <ModuleIcon module={m} size={68} />
                   <span className="text-sm font-bold leading-tight">{m.title}</span>
                 </Link>
               </TapBounce>

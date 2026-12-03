@@ -153,3 +153,19 @@ shim note in `docs/NOTES.md`), frame rate on an iPad-class device, and a portrai
 References: see the research sources in `docs/PHYSICS_GAMES.md`; for Hamster Ball and the
 target levels, [PBS Ruff Ruffman games](https://www.pbs.org/parents/shows/ruff); for Float or Sink,
 Thinkrolls' buoyancy puzzles ([Fatherly](https://www.fatherly.com/gear/the-best-physics-apps-for-kids/)).
+
+## Drawn module icons (home-screen badges)
+
+The module cards show a sticker-style badge (`src/components/ModuleIcon.tsx`). A module with an
+entry in `MODULE_ART` (`src/components/art/module-art.tsx`) gets a drawn picture; the rest still
+show their emoji. Done: all 12 toddler (2-3 years) modules.
+
+Still to draw, one group at a time (add an SVG per module id, in the same storybook style as
+`src/components/art/illustrations.tsx`):
+
+- [ ] 4-6 years (28 modules), the largest group
+- [ ] 7-8 years (25 modules)
+- [ ] Other Games (11 modules)
+
+Check each batch in Chrome on the home screen, in dark mode too, and keep the picture readable at
+about 70px wide. The "Together" modules live in their own home section but are drawn from the same lists.

@@ -4,10 +4,10 @@ import type { ReactNode } from "react";
  * Hand-drawn storybook illustrations: soft saturated fills, one dark-brown outline weight, round joins,
  * friendly faces. Every piece is a 100x100 SVG so it can be dropped into a scene at any size.
  */
-const INK = "#5b3a29";
-const SW = 3;
+export const INK = "#5b3a29";
+export const SW = 3;
 
-function Svg({ children }: { children: ReactNode }) {
+export function Svg({ children }: { children: ReactNode }) {
   return (
     <svg viewBox="0 0 100 100" className="h-full w-full" strokeLinejoin="round" strokeLinecap="round" aria-hidden>
       {children}
@@ -16,7 +16,7 @@ function Svg({ children }: { children: ReactNode }) {
 }
 
 /** Shapes that overlap are drawn twice so they share one clean outline. */
-function Merged({ color, children }: { color: string; children: ReactNode }) {
+export function Merged({ color, children }: { color: string; children: ReactNode }) {
   return (
     <>
       <g fill={INK} stroke={INK} strokeWidth={SW * 2}>{children}</g>
@@ -25,7 +25,7 @@ function Merged({ color, children }: { color: string; children: ReactNode }) {
   );
 }
 
-function Face({ x, y, gap = 12, sleepy = false }: { x: number; y: number; gap?: number; sleepy?: boolean }) {
+export function Face({ x, y, gap = 12, sleepy = false }: { x: number; y: number; gap?: number; sleepy?: boolean }) {
   return (
     <g>
       {sleepy ? (
@@ -48,7 +48,7 @@ function Face({ x, y, gap = 12, sleepy = false }: { x: number; y: number; gap?: 
   );
 }
 
-const o = { stroke: INK, strokeWidth: SW } as const;
+export const o = { stroke: INK, strokeWidth: SW } as const;
 
 const moon = () => (
   <Svg>
