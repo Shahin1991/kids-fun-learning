@@ -75,3 +75,16 @@ export const STEPS = [
 
 /** How clean a layer must be before the next step. */
 export const STEP_DONE = 0.86;
+
+/** How many sparkles to tap to dry and shine the car. */
+export const SPARKLES = 6;
+
+/** Where the sparkles sit, as percentages of the car box: a 3 x 2 grid over the body with a little jitter, so they never overlap. */
+export function sparkleSpots(r: () => number = Math.random, n = SPARKLES): { x: number; y: number }[] {
+  const cols = Math.ceil(n / 2);
+  return Array.from({ length: n }, (_, i) => {
+    const c = i % cols;
+    const row = Math.floor(i / cols);
+    return { x: 16 + (c * 68) / Math.max(1, cols - 1) + (r() - 0.5) * 6, y: 34 + row * 26 + (r() - 0.5) * 6 };
+  });
+}

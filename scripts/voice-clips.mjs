@@ -17,6 +17,7 @@ const load = async (file) => {
 };
 const { CLIP_RATES, CLIP_VOICE, clipSentences } = await load("src/lib/audio/clips.ts");
 const { ALPHABET } = await load("src/data/alphabet.ts");
+const { CARS } = await load("src/lib/car-wash/wash.ts");
 
 // --- Collect the lines ------------------------------------------------------------------------------
 
@@ -49,6 +50,7 @@ for (const file of walk("src").filter((f) => /\.tsx?$/.test(f) && !/\.test\./.te
 }
 
 // Lines built from small fixed sets, which the scan above can't see
+for (const name of new Set(CARS.map((c) => c.name))) add(`Oh no, a muddy ${name}!`); // Car Wash opening line
 for (let n = 0; n <= 144; n++) add(String(n));
 for (let n = 1; n <= 20; n++) add(`Find the number ${n}`);
 for (const { letter, word } of ALPHABET) [letter, `${letter}!`, `${letter} is for ${word}`, `Find the letter ${letter}`].forEach(add);

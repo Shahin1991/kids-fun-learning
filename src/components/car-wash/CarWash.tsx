@@ -1,11 +1,11 @@
 "use client";
 
-import { AnimatePresence, motion, type TargetAndTransition, type Transition } from "framer-motion";
+import { AnimatePresence, motion, useAnimationControls, type TargetAndTransition, type Transition } from "framer-motion";
 import { useEffect, useId, useRef, useState } from "react";
 import { useAppReducedMotion } from "@/components/ReducedMotionProvider";
 import { finishActivity } from "@/lib/activity";
 import { audioManager } from "@/lib/audio/AudioManager";
-import { BODY, CARS, cleared, coveredCount, FACE, mudSplats, STEP_DONE, STEPS, WHEELS, type Car } from "@/lib/car-wash/wash";
+import { BODY, CARS, cleared, coveredCount, FACE, mudSplats, SPARKLES, sparkleSpots, STEP_DONE, STEPS, WHEELS, type Car } from "@/lib/car-wash/wash";
 
 const MODULE_ID = "car-wash";
 const STAR_EVERY = 2;
@@ -14,6 +14,10 @@ const LOW_H = 48;
 /** How long the car takes to drive in and stop */
 const DRIVE_MS = 1000;
 const INK = "#33303b";
+/** No rubbing for this long: the sponge hops and the line is said again */
+const IDLE_MS = 9000;
+/** The shine step finishes by itself after this long, so nobody is ever stuck */
+const SHINE_MAX_MS = 14000;
 
 type Phase = "arrive" | "scrub" | "rinse" | "shine" | "leave";
 type Mood = "muddy" | "giggle" | "happy";
@@ -208,6 +212,16 @@ export default function CarWash() {
   const [pointer, setPointer] = useState<{ x: number; y: number; cx: number; cy: number } | null>(null);
   const [fx, setFx] = useState<Fx[]>([]);
   const [burst, setBurst] = useState<{ id: number; emoji: string } | null>(null);
+  /** Shine step: the sparkles to tap, and whether the car is cheering that it is done */
+  const [sparkles, setSparkles] = useState<{ x: number; y: number; got: boolean }[]>([]);
+  const [cheer, setCheer] = useState(false);
+  /** The sponge or shower hops to say "rub me" after a quiet spell */
+  const [nudge, setNudge] = useState(false);
+  const squash = useAnimationControls();
+  const lastRub = useRef(0);
+  const tier = useRef(0);
+  const gotCount = useRef(0);
+  const shined = useRef(false);
   const box = useRef<HTMLDivElement>(null);
   const mud = useRef<HTMLCanvasElement>(null);
   const foam = useRef<HTMLCanvasElement>(null);
@@ -223,6 +237,19 @@ export default function CarWash() {
   useEffect(() => {
     phaseRef.current = phase;
   }, [phase]);
+  const working = phase === "scrub" || phase === "rinse";
+  // A quiet spell while scrubbing or rinsing: hop the tool and say the line again
+  useEffect(() => {
+    if (!working) return;
+    lastRub.current = performance.now();
+    const id = setInterval(() => {
+      if (performance.now() - lastRub.current < IDLE_MS) return;
+      lastRub.current = performance.now();
+      setNudge(true);
+      audioManager.speak(STEPS[phaseRef.current === "rinse" ? 1 : 0].say);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [working]);
   const later = (fn: () => void, ms: number) => timers.current.push(setTimeout(fn, ms));
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
@@ -280,6 +307,12 @@ export default function CarWash() {
     setPhase("arrive");
     setDriving(true);
     setClean(0);
+    setSparkles([]);
+    setCheer(false);
+    setNudge(false);
+    tier.current = 0;
+    gotCount.current = 0;
+    shined.current = false;
     later(() => setDriving(false), reduced ? 0 : DRIVE_MS);
     later(
       () => {
@@ -307,6 +340,8 @@ export default function CarWash() {
     setPointer(p);
     const ph = phaseRef.current;
     if (!rubbing.current || (ph !== "scrub" && ph !== "rinse")) return;
+    lastRub.current = e.timeStamp;
+    if (nudge) setNudge(false);
     const k = scale();
     const body = new Path2D(BODY[car.kind]);
     moves.current++;
@@ -339,12 +374,61 @@ export default function CarWash() {
     if (moves.current % 8 === 0) progress();
   };
 
+  /** A little squash and wobble each time the car gets another quarter cleaner */
+  const cheerTier = (f: number) => {
+    const t = Math.floor(f * 4);
+    if (t <= tier.current) return;
+    tier.current = t;
+    if (reduced) return;
+    void squash.start({ scaleX: [1, 1.05, 0.97, 1], scaleY: [1, 0.93, 1.04, 1], rotate: [0, -1.5, 1.2, 0], transition: { duration: 0.45, ease: "easeOut" } });
+  };
+
+  /** Rinse is done: the child taps the sparkles to dry and shine the car (it finishes by itself if they wander off) */
+  const startShine = () => {
+    phaseRef.current = "shine";
+    setPhase("shine");
+    setHeld(false);
+    rubbing.current = false;
+    gotCount.current = 0;
+    shined.current = false;
+    setSparkles(sparkleSpots().map((p) => ({ ...p, got: false })));
+    audioManager.speak("Now make it shine! Tap the sparkles!");
+    later(finishShine, SHINE_MAX_MS);
+  };
+
+  const tapSparkle = (i: number) => {
+    if (shined.current) return;
+    setSparkles((all) => all.map((sp, j) => (j === i ? { ...sp, got: true } : sp)));
+    gotCount.current++;
+    audioManager.playBell(523 * Math.pow(2, [0, 2, 4, 7, 9, 12][Math.min(gotCount.current - 1, SPARKLES - 1)] / 12));
+    if (gotCount.current >= SPARKLES) finishShine();
+  };
+
+  const finishShine = () => {
+    if (shined.current) return;
+    shined.current = true;
+    setCheer(true);
+    celebrate("⭐");
+    const n = count + 1;
+    // A star round plays the jingle with its celebration
+    if (n % STAR_EVERY !== 0) audioManager.play("reward");
+    audioManager.speak(`Sparkly clean! Beep beep! Thank you!`);
+    if (n % STAR_EVERY === 0) void finishActivity(MODULE_ID, { score: n });
+    later(() => {
+      setPhase("leave");
+      setDriving(true);
+      audioManager.playSfx("whoosh", 0.6);
+    }, 2500);
+    later(() => setCount(n), reduced ? 2800 : 3900);
+  };
+
   const progress = () => {
     const ph = phaseRef.current;
     if (ph === "scrub") {
       const f = cleared(start.current.mud, measure(mud.current!));
       setClean(f / STEP_DONE);
       audioManager.playNote(Math.min(9, Math.floor(f * 10)));
+      cheerTier(f);
       if (f < STEP_DONE) return;
       mud.current!.getContext("2d")!.clearRect(0, 0, mud.current!.width, mud.current!.height);
       start.current.foam = coveredCount(measure(foam.current!));
@@ -358,36 +442,27 @@ export default function CarWash() {
       const f = cleared(start.current.foam, measure(foam.current!));
       setClean(f / STEP_DONE);
       audioManager.playNote(Math.min(9, Math.floor(f * 10)));
+      cheerTier(f);
       if (f < STEP_DONE) return;
       foam.current!.getContext("2d")!.clearRect(0, 0, foam.current!.width, foam.current!.height);
       phaseRef.current = "shine";
       setPhase("shine");
       setHeld(false);
       rubbing.current = false;
-      celebrate("⭐");
-      const n = count + 1;
-      // A star round plays the jingle with its celebration
-      if (n % STAR_EVERY !== 0) audioManager.play("reward");
-      audioManager.speak(`Sparkly clean! Beep beep! Thank you!`);
-      if (n % STAR_EVERY === 0) void finishActivity(MODULE_ID, { score: n });
-      later(() => {
-        setPhase("leave");
-        setDriving(true);
-        audioManager.playSfx("whoosh", 0.6);
-      }, 2500);
-      later(() => setCount(n), reduced ? 2800 : 3900);
+      celebrate("🫧");
+      audioManager.play("success");
+      startShine();
     }
   };
 
   const tool = phase === "rinse" ? STEPS[1].tool : STEPS[0].tool;
-  const working = phase === "scrub" || phase === "rinse";
   const mood: Mood = working && held ? "giggle" : phase === "arrive" || phase === "scrub" ? "muddy" : "happy";
 
   // The whole car: drive in, hop for joy, then wind up and zoom off
   let carMove: TargetAndTransition = { x: "0%" };
   let carTween: Transition = { duration: 1, ease: [0.22, 1, 0.36, 1] };
   if (reduced) carTween = { duration: 0 };
-  else if (phase === "shine") {
+  else if (cheer) {
     carMove = { x: "0%", y: [0, 0, -26, 0, 0], scaleY: [1, 0.86, 1.1, 0.94, 1], scaleX: [1, 1.08, 0.94, 1.05, 1] };
     carTween = { duration: 0.7, times: [0, 0.2, 0.5, 0.8, 1], repeat: 2, repeatDelay: 0.15, ease: "easeOut" };
   } else if (phase === "leave") {
@@ -477,10 +552,12 @@ export default function CarWash() {
             <ellipse cx={200} cy={206} rx={185} ry={12} fill="#000" opacity={0.15} />
           </svg>
           <motion.div className="absolute inset-0" style={{ transformOrigin: "60% 75%" }} animate={bodyMove} transition={bodyTween}>
+            <motion.div className="absolute inset-0" style={{ transformOrigin: "50% 90%" }} animate={squash}>
             <CarBody car={car} />
             <canvas ref={mud} className="pointer-events-none absolute inset-0 h-full w-full" />
             <canvas ref={foam} className="pointer-events-none absolute inset-0 h-full w-full" />
             <CarFace car={car} mood={mood} look={pointer && { x: pointer.cx, y: pointer.cy }} glint={phase === "shine"} reduced={reduced} />
+            </motion.div>
           </motion.div>
           <Wheels car={car} spinning={driving} fast={phase === "leave"} reduced={reduced} />
           {driving &&
@@ -499,11 +576,24 @@ export default function CarWash() {
               </motion.span>
             ))}
           {phase === "shine" &&
-            !reduced &&
-            Array.from({ length: 10 }, (_, i) => (
-              <motion.span key={i} className="pointer-events-none absolute text-3xl" style={{ left: `${8 + ((i * 37) % 84)}%`, top: `${10 + ((i * 53) % 60)}%` }} initial={{ scale: 0, opacity: 0 }} animate={{ scale: [0, 1.4, 0], opacity: [0, 1, 0], rotate: 90 }} transition={{ duration: 1, delay: i * 0.12, repeat: 1 }} aria-hidden>
-                ✨
-              </motion.span>
+            sparkles.map((sp, i) => (
+              <motion.button
+                key={i}
+                type="button"
+                aria-label={sp.got ? "Shiny" : "Tap the sparkle"}
+                tabIndex={sp.got ? -1 : 0}
+                className="absolute flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-5xl"
+                style={{ left: `${sp.x}%`, top: `${sp.y}%` }}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  if (!sp.got) tapSparkle(i);
+                }}
+                initial={reduced ? false : { scale: 0 }}
+                animate={sp.got ? { scale: reduced ? 0 : [1, 1.8, 0], opacity: [1, 1, 0], rotate: 90 } : reduced ? { scale: 1 } : { scale: [1, 1.2, 1], rotate: [0, 12, -12, 0] }}
+                transition={sp.got ? { duration: 0.45 } : { repeat: Infinity, duration: 1.4, delay: i * 0.17, ease: "easeInOut" }}
+              >
+                {sp.got && reduced ? "" : "✨"}
+              </motion.button>
             ))}
           <AnimatePresence>
             {fx.map((d) =>
@@ -539,8 +629,8 @@ export default function CarWash() {
             <span className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2" style={{ left: pointer.x, top: pointer.y }} aria-hidden>
               <motion.span
                 className="block text-6xl drop-shadow"
-                animate={reduced ? undefined : held ? { rotate: [-14, 14, -14], scale: 0.9 } : { rotate: 0, scale: 1 }}
-                transition={held ? { rotate: { repeat: Infinity, duration: 0.22 }, scale: { type: "spring", stiffness: 500, damping: 15 } } : { type: "spring", stiffness: 400, damping: 12 }}
+                animate={reduced ? undefined : held ? { rotate: [-14, 14, -14], scale: 0.9 } : nudge ? { y: [0, -22, 0], rotate: [0, -12, 12, 0], scale: 1 } : { rotate: 0, scale: 1 }}
+                transition={held ? { rotate: { repeat: Infinity, duration: 0.22 }, scale: { type: "spring", stiffness: 500, damping: 15 } } : nudge ? { repeat: Infinity, duration: 0.8, ease: "easeInOut" } : { type: "spring", stiffness: 400, damping: 12 }}
               >
                 {tool}
               </motion.span>
@@ -581,7 +671,7 @@ export default function CarWash() {
             </StepBadge>
           );
         })}
-        <StepBadge label="shine" state={phase === "shine" ? "now" : phase === "leave" ? "done" : "todo"} fill={phase === "shine" ? 1 : 0} reduced={reduced}>
+        <StepBadge label="shine" state={phase === "shine" ? "now" : phase === "leave" ? "done" : "todo"} fill={phase === "shine" ? sparkles.filter((x) => x.got).length / SPARKLES : 0} reduced={reduced}>
           ✨
         </StepBadge>
       </div>
