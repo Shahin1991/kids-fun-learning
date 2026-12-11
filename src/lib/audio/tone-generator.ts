@@ -112,6 +112,25 @@ export function renderBell(freq: number, seconds = 0.9): string {
   return encodeWavDataUri(samples, SAMPLE_RATE);
 }
 
+/**
+ * A soft, rounded "tap": quick 4 ms attack, exponential decay and a quiet overtone.
+ * Variant 0 is a warm marimba-like tone (overtone at 3x); variant 1 is a brighter chime (overtone at 2x).
+ */
+export function renderTap(freq: number, variant = 0, seconds = 0.22): string {
+  const len = Math.floor(seconds * SAMPLE_RATE);
+  const samples = new Float32Array(len);
+  const ratio = variant % 2 === 0 ? 3 : 2;
+  for (let i = 0; i < len; i++) {
+    const t = i / SAMPLE_RATE;
+    const attack = Math.min(1, i / (SAMPLE_RATE * 0.004));
+    const release = Math.min(1, (len - i) / (SAMPLE_RATE * 0.02));
+    const env = attack * release * Math.exp(-t * 16);
+    const tone = Math.sin(2 * Math.PI * freq * t) + 0.3 * Math.sin(2 * Math.PI * freq * ratio * t) * Math.exp(-t * 30);
+    samples[i] = tone * 0.3 * env;
+  }
+  return encodeWavDataUri(samples, SAMPLE_RATE);
+}
+
 /** Sports effects: a ball "clack", a wooden knock, a dart/arrow thud, a throw whoosh and a pocket plunk. */
 export type SfxName = "clack" | "knock" | "thud" | "whoosh" | "plunk" | "scrub" | "hiss" | "horn";
 
@@ -184,7 +203,7 @@ export const tones = {
       { freq: 783.99, duration: 0.12 },
       { freq: 1046.5, duration: 0.3 },
     ]),
-  tap: (step: number) => renderNotes([{ freq: pentatonic(step), duration: 0.18 }], "triangle"),
+  tap: (step: number, variant = 0) => renderTap(pentatonic(step), variant),
   music: () =>
     renderNotes(
       [261.63, 329.63, 392.0, 329.63, 293.66, 349.23, 440.0, 349.23].map((freq) => ({ freq, duration: 0.5, volume: 0.12 })),

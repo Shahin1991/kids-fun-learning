@@ -57,6 +57,7 @@ class AudioManager {
   private voiceClips = new Map<string, Howl>();
   private clip: Howl | null = null;
   private clipPlaying = false;
+  private lastTapAt = 0;
   private clipTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Speed, style and device voice from the parent dashboard. */
@@ -103,7 +104,15 @@ class AudioManager {
   /** step 0-9 maps to a pentatonic pitch, so progress is audible. */
   playNote(step: number) {
     if (!this.soundEnabled) return;
-    this.get(`note-${step}`, () => tones.tap(step)).play();
+    // Drop taps closer than 40 ms so rapid mashing doesn't stack into a buzz.
+    const now = Date.now();
+    if (now - this.lastTapAt < 40) return;
+    this.lastTapAt = now;
+    // Two timbres and a little random detune keep repeated taps from sounding identical.
+    const v = Math.floor(Math.random() * 2);
+    const h = this.get(`note-${step}-${v}`, () => tones.tap(step, v), { volume: 0.7 });
+    h.rate(0.97 + Math.random() * 0.06);
+    h.play();
   }
 
   /** A xylophone bar at any pitch (Hz), for the music games. */
