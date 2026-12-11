@@ -77,8 +77,8 @@ export const STEPS = [
   { id: "rinse", say: "Now rinse the bubbles away with the water!", tool: "🚿" },
 ] as const;
 
-/** How clean a layer must be before the next step. */
-export const STEP_DONE = 0.86;
+/** How clean a layer must be before the next step. Lowered from 0.86: the last few specks are hard for small hands to find. */
+export const STEP_DONE = 0.8;
 
 /** How many sparkles to tap to dry and shine the car. */
 export const SPARKLES = 6;

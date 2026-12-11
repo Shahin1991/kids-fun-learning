@@ -452,7 +452,11 @@ export default function CarWash() {
     setFx((all) => [...all.slice(-24), newFx(id, kind, x, y)]);
   };
 
+  // Only the first finger on the car rubs; a second finger or a resting palm is ignored.
+  const activePointer = useRef<number | null>(null);
+
   const rub = (e: React.PointerEvent) => {
+    if (activePointer.current !== null && e.pointerId !== activePointer.current) return;
     const p = local(e);
     setPointer(p);
     pointerRef.current = p;
@@ -666,6 +670,8 @@ export default function CarWash() {
           animate={carMove}
           transition={carTween}
           onPointerDown={(e) => {
+            if (activePointer.current !== null) return;
+            activePointer.current = e.pointerId;
             e.currentTarget.setPointerCapture(e.pointerId);
             rubbing.current = true;
             lastPt.current = null;
@@ -673,12 +679,16 @@ export default function CarWash() {
             rub(e);
           }}
           onPointerMove={rub}
-          onPointerUp={() => {
+          onPointerUp={(e) => {
+            if (e.pointerId !== activePointer.current) return;
+            activePointer.current = null;
             rubbing.current = false;
             setHeld(false);
             if (working) progress();
           }}
-          onPointerCancel={() => {
+          onPointerCancel={(e) => {
+            if (e.pointerId !== activePointer.current) return;
+            activePointer.current = null;
             rubbing.current = false;
             setHeld(false);
           }}
