@@ -298,6 +298,19 @@ export default function CarWash() {
     }, 1000);
     return () => clearInterval(id);
   }, [working]);
+  // A quiet spell while shining: make the sparkles bounce and say what to do
+  const lastShineTap = useRef(0);
+  useEffect(() => {
+    if (phase !== "shine") return;
+    lastShineTap.current = performance.now();
+    const id = setInterval(() => {
+      if (performance.now() - lastShineTap.current < IDLE_MS) return;
+      lastShineTap.current = performance.now();
+      setNudge(true);
+      audioManager.speak("Tap the sparkles!");
+    }, 1000);
+    return () => clearInterval(id);
+  }, [phase]);
   // One animation loop while scrubbing or rinsing: swelling bubbles on the foam layer, spray droplets above the car
   useEffect(() => {
     if (!working) return;
@@ -533,8 +546,10 @@ export default function CarWash() {
     later(finishShine, SHINE_MAX_MS);
   };
 
-  const tapSparkle = (i: number) => {
+  const tapSparkle = (i: number, at: number) => {
     if (shined.current) return;
+    lastShineTap.current = at;
+    setNudge(false);
     setSparkles((all) => all.map((sp, j) => (j === i ? { ...sp, got: true } : sp)));
     gotCount.current++;
     audioManager.playBell(523 * Math.pow(2, [0, 2, 4, 7, 9, 12][Math.min(gotCount.current - 1, SPARKLES - 1)] / 12));
@@ -561,7 +576,7 @@ export default function CarWash() {
       later(() => setCount(n), reduced ? 300 : 1400);
     };
     leaveFn.current = leave;
-    later(leave, 5000);
+    later(leave, 8000);
   };
 
   const progress = () => {
@@ -755,14 +770,14 @@ export default function CarWash() {
                 type="button"
                 aria-label={sp.got ? "Shiny" : "Tap the sparkle"}
                 tabIndex={sp.got ? -1 : 0}
-                className="absolute flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-5xl"
+                className="absolute flex h-24 w-24 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-5xl"
                 style={{ left: `${sp.x}%`, top: `${sp.y}%` }}
                 onPointerDown={(e) => {
                   e.stopPropagation();
-                  if (!sp.got) tapSparkle(i);
+                  if (!sp.got) tapSparkle(i, e.timeStamp);
                 }}
                 initial={reduced ? false : { scale: 0 }}
-                animate={sp.got ? { scale: reduced ? 0 : [1, 1.8, 0], opacity: [1, 1, 0], rotate: 90 } : reduced ? { scale: 1 } : { scale: [1, 1.2, 1], rotate: [0, 12, -12, 0] }}
+                animate={sp.got ? { scale: reduced ? 0 : [1, 1.8, 0], opacity: [1, 1, 0], rotate: 90 } : reduced ? { scale: 1 } : { scale: nudge ? [1, 1.45, 1] : [1, 1.2, 1], rotate: [0, 12, -12, 0] }}
                 transition={sp.got ? { duration: 0.45 } : { repeat: Infinity, duration: 1.4, delay: i * 0.17, ease: "easeInOut" }}
               >
                 {sp.got && reduced ? "" : "✨"}
@@ -852,8 +867,8 @@ export default function CarWash() {
         <motion.button
           type="button"
           initial={reduced ? false : { scale: 0 }}
-          animate={{ scale: 1 }}
-          transition={{ type: "spring", stiffness: 500, damping: 14 }}
+          animate={reduced ? { scale: 1 } : { scale: [1, 1.1, 1] }}
+          transition={reduced ? { type: "spring", stiffness: 500, damping: 14 } : { repeat: Infinity, duration: 1.2, ease: "easeInOut" }}
           className="min-h-touch rounded-full bg-kid-orange px-8 py-3 text-3xl font-extrabold text-white shadow-lg active:scale-95"
           onClick={() => {
             audioManager.playSfx("horn");
