@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useAudio } from "./AudioProvider";
 import { useSetMotionOverride } from "./ReducedMotionProvider";
-import { audioManager } from "@/lib/audio/AudioManager";
+import { applyCalm } from "@/lib/calm";
 import { getSettings, updateSettings } from "@/lib/storage/settings";
 
 /** One tap for a quieter app: no animation and no background music (WCAG 2.2.2 pause, stop, hide). A second tap restores the device's own motion setting. */
@@ -19,7 +19,7 @@ export function CalmToggle() {
   const toggle = async () => {
     const next = !calm;
     setCalm(next);
-    audioManager.setCalm(next);
+    applyCalm(next);
     setMotionOverride(next ? true : null);
     if (next && musicEnabled) toggleMusic();
     try {

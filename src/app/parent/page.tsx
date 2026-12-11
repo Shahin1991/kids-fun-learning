@@ -11,6 +11,7 @@ import { HomeButton } from "@/components/HomeButton";
 import { InstallCard, VitalsCard } from "@/components/ParentDeviceCards";
 import { PageContainer } from "@/components/PageContainer";
 import { MODULES } from "@/data/modules";
+import { applyCalm, applyMasterVolume, VOLUME_OPTIONS } from "@/lib/calm";
 import { audioManager } from "@/lib/audio/AudioManager";
 import { normalizeVoice, SPEED_OPTIONS, STYLE_OPTIONS, VOICE_SAMPLE, type VoicePrefs } from "@/lib/audio/voice";
 import { relayConfigured } from "@/lib/multiplayer/RemoteSession";
@@ -85,10 +86,15 @@ export default function ParentDashboard() {
 
   // Same effect as the home-screen leaf, but owned by the parent: no animation, no music, quieter sounds.
   const setCalmProfile = async (on: boolean) => {
-    audioManager.setCalm(on);
+    applyCalm(on);
     setMotionOverride(on ? true : null);
     if (on) audioManager.setMusic(false);
     setSettings(await updateSettings({ calm: on, reducedMotion: on ? true : null, ...(on ? { musicEnabled: false } : {}) }));
+  };
+
+  const setVolume = async (value: number) => {
+    applyMasterVolume(value);
+    setSettings(await updateSettings({ masterVolume: value }));
   };
 
   const setMotion = async (value: boolean | null) => {
@@ -185,6 +191,15 @@ export default function ParentDashboard() {
         <div className="flex flex-wrap gap-2">
           <Button variant={settings.calm ? "primary" : "ghost"} onClick={() => setCalmProfile(true)}>On</Button>
           <Button variant={settings.calm ? "ghost" : "primary"} onClick={() => setCalmProfile(false)}>Off</Button>
+        </div>
+      </Card>
+
+      <Card>
+        <h2 className="mb-2 text-2xl font-bold">Volume</h2>
+        <div className="flex flex-wrap gap-2">
+          {VOLUME_OPTIONS.map((o) => (
+            <Button key={o.label} variant={(settings.masterVolume ?? 1) === o.value ? "primary" : "ghost"} onClick={() => setVolume(o.value)}>{o.label}</Button>
+          ))}
         </div>
       </Card>
 

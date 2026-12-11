@@ -149,3 +149,13 @@ html[data-reduced-motion="true"] *::after {
   -webkit-touch-callout: none;
   -webkit-user-drag: none;
 }
+
+/* Calm mode: the playful palette, toned down a little (a visual option, not a measured threshold). */
+html[data-calm="true"] {
+  --color-kid-red: #f28b8b;
+  --color-kid-blue: #6b9bea;
+  --color-kid-green: #86c98f;
+  --color-kid-yellow: #f2dc7e;
+  --color-kid-orange: #f2b172;
+  --color-kid-purple: #a97ad8;
+}

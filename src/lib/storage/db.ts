@@ -15,6 +15,8 @@ export interface AppSettings {
   reducedMotion: boolean | null;
   /** Calm mode from the home header: reduced motion plus music off; missing means off. */
   calm?: boolean;
+  /** Overall volume 0..1 from the parent dashboard; missing means full. */
+  masterVolume?: number;
   pinHash: string;
   pinSalt: string;
   pinIsDefault: boolean;

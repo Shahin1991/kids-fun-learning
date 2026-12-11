@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isAppPaused } from "@/lib/app-pause";
+import { applyCalm, applyMasterVolume } from "@/lib/calm";
 import { audioManager } from "@/lib/audio/AudioManager";
 import { normalizeVoice } from "@/lib/audio/voice";
 import { getSettings, updateSettings } from "@/lib/storage/settings";
@@ -28,7 +29,8 @@ export function AudioProvider({ children }: { children: ReactNode }) {
         setMusic(s.musicEnabled);
         musicOnUnlock.current = s.soundEnabled && s.musicEnabled;
         audioManager.configure(s.soundEnabled, false);
-        audioManager.setCalm(s.calm ?? false);
+        applyCalm(s.calm ?? false);
+        applyMasterVolume(s.masterVolume);
         audioManager.setVoiceEnabled(s.voiceEnabled ?? true);
         audioManager.setVoicePrefs(normalizeVoice(s.voice));
       })
