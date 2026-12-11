@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { renderPageTurnSamples, renderSfxSamples, type SfxName } from "./tone-generator";
+import { renderPageTurnSamples, renderSfxSamples, tones, type SfxName } from "./tone-generator";
 
 describe("page turn sound", () => {
   it("is audible, finite, within range and fades to silence, for every variant", () => {
@@ -36,6 +36,27 @@ describe("car wash sounds", () => {
       }
       expect(peak).toBeGreaterThan(0.3);
       expect(peak).toBeLessThanOrEqual(0.61);
+    }
+  });
+});
+
+describe("tap sound", () => {
+  const samplesOf = (uri: string) => {
+    const bin = atob(uri.split(",")[1]);
+    const out: number[] = [];
+    for (let i = 44; i + 1 < bin.length; i += 2) {
+      const v = bin.charCodeAt(i) | (bin.charCodeAt(i + 1) << 8);
+      out.push((v > 32767 ? v - 65536 : v) / 32768);
+    }
+    return out;
+  };
+
+  it.each([0, 1])("variant %i stays quiet and ends without a click", (variant) => {
+    for (const step of [0, 5, 9]) {
+      const s = samplesOf(tones.tap(step, variant));
+      expect(Math.max(...s.map(Math.abs))).toBeLessThan(0.6);
+      expect(Math.abs(s[s.length - 1])).toBeLessThan(0.005);
+      expect(Math.abs(s[0])).toBeLessThan(0.005);
     }
   });
 });
