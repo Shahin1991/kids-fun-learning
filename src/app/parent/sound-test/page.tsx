@@ -23,9 +23,9 @@ export default function SoundTestPage() {
   const [revealed, setRevealed] = useState(false);
   const howls = useRef(new Map<string, Howl>());
 
-  const play = (id: string, make: (s: number) => string) => {
+  const play = (id: string, make: (s: number) => string, at: number) => {
     audioManager.unlock();
-    const step = Math.floor(Math.random() * 10);
+    const step = Math.floor(at) % 10; // varies note by note without calling Math.random in render code
     const key = `${id}-${step}`;
     let h = howls.current.get(key);
     if (!h) {
@@ -47,7 +47,7 @@ export default function SoundTestPage() {
               <button
                 type="button"
                 className="min-h-24 min-w-24 rounded-3xl bg-sky-300 text-3xl font-bold active:scale-95"
-                onPointerDown={() => play(c.id, c.make)}
+                onPointerDown={(e) => play(c.id, c.make, e.timeStamp)}
               >
                 {"ABC"[i]}
               </button>

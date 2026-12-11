@@ -58,6 +58,11 @@ class AudioManager {
   private clip: Howl | null = null;
   private clipPlaying = false;
   private lastTapAt = 0;
+  /** Calm profile: quieter taps, one at a time, no haptic tick. Set from the saved calm setting. */
+  private calm = false;
+  setCalm(on: boolean) {
+    this.calm = on;
+  }
   private clipTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Speed, style and device voice from the parent dashboard. */
@@ -107,15 +112,16 @@ class AudioManager {
     if (!this.soundEnabled) return;
     // Drop taps closer than 40 ms so rapid mashing doesn't stack into a buzz.
     const now = Date.now();
-    if (now - this.lastTapAt < 40) return;
+    if (now - this.lastTapAt < (this.calm ? 150 : 40)) return;
     this.lastTapAt = now;
     // Two timbres and a little random detune keep repeated taps from sounding identical.
     // "warm" and "bright" pin a timbre so different actions (landing vs. scoring) sound different.
     const v = kind === "warm" ? 0 : kind === "bright" ? 1 : Math.floor(Math.random() * 2);
     const h = this.get(`note-${step}-${v}`, () => tones.tap(step, v), { volume: 0.7 });
     h.rate(0.97 + Math.random() * 0.06);
+    h.volume(this.calm ? 0.35 : 0.7);
     h.play();
-    this.buzz(8);
+    if (!this.calm) this.buzz(8);
   }
 
   /** A tiny haptic tick where the browser supports it (Android Chrome; not iOS Safari). Follows the sound setting. */

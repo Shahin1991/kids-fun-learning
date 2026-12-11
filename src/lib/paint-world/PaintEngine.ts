@@ -271,8 +271,10 @@ export class PaintEngine extends ToyScene {
       const older = this.splats.length - 1 - i;
       (s.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0.35, 1 - older * 0.06);
     });
-    this.wallMat.color.lerp(this.wallTarget, Math.min(1, dt * 3));
-    (this.stage.scene.background as THREE.Color).lerp(this.wallTarget, Math.min(1, dt * 3));
+    // A slow fade, never a flash: rapid taps can only ever drift the wall colour (WCAG 2.3.1)
+    const fade = Math.min(1, dt * (this.reduced ? 0.8 : 1.2));
+    this.wallMat.color.lerp(this.wallTarget, fade);
+    (this.stage.scene.background as THREE.Color).lerp(this.wallTarget, fade);
   }
 
   protected onDestroy() {

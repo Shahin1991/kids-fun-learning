@@ -83,6 +83,14 @@ export default function ParentDashboard() {
     setSettings(await updateSettings({ disabledModules }));
   };
 
+  // Same effect as the home-screen leaf, but owned by the parent: no animation, no music, quieter sounds.
+  const setCalmProfile = async (on: boolean) => {
+    audioManager.setCalm(on);
+    setMotionOverride(on ? true : null);
+    if (on) audioManager.setMusic(false);
+    setSettings(await updateSettings({ calm: on, reducedMotion: on ? true : null, ...(on ? { musicEnabled: false } : {}) }));
+  };
+
   const setMotion = async (value: boolean | null) => {
     setSettings(await updateSettings({ reducedMotion: value }));
     setMotionOverride(value);
@@ -169,6 +177,15 @@ export default function ParentDashboard() {
             );
           })}
         </ul>
+      </Card>
+
+      <Card>
+        <h2 className="mb-2 text-2xl font-bold">Calm mode</h2>
+        <p className="mb-2">Quieter play: no animation, no music, softer and slower tap sounds, and the time-up screen asks for your PIN instead of a sum.</p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant={settings.calm ? "primary" : "ghost"} onClick={() => setCalmProfile(true)}>On</Button>
+          <Button variant={settings.calm ? "ghost" : "primary"} onClick={() => setCalmProfile(false)}>Off</Button>
+        </div>
       </Card>
 
       <Card>

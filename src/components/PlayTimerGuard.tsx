@@ -38,6 +38,8 @@ export function PlayTimerGuard() {
   const pathname = usePathname();
   const inGame = GAME_ROUTES.test(pathname ?? "");
   const [limitMin, setLimitMin] = useState<number | null>(null);
+  // Calm mode: a child can't earn extra time with a sum; only a parent's PIN restarts the timer.
+  const [calm, setCalm] = useState(false);
   const [state, setState] = useState<PlayTimerState | null>(null);
   const stateRef = useRef<PlayTimerState | null>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
@@ -70,6 +72,7 @@ export function PlayTimerGuard() {
         .then((s) => {
           const m = s.timerMinutes ?? null;
           setLimitMin(m);
+          setCalm(s.calm ?? false);
           commit(m ? loadState(m) : null);
         })
         .catch(() => {});
@@ -171,7 +174,7 @@ export function PlayTimerGuard() {
     <div ref={overlayRef} role="dialog" aria-modal="true" aria-label="Time is up" className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 overflow-auto bg-background/95 p-4 text-center">
       <div className="text-6xl" aria-hidden>⏰</div>
       <h2 className="text-3xl font-extrabold">Time is up!</h2>
-      {parentMode ? (
+      {parentMode || calm ? (
         <>
           <p>Parent: enter your PIN to restart the timer</p>
           <ShakeOnWrong trigger={wobble}>
@@ -181,7 +184,7 @@ export function PlayTimerGuard() {
             </div>
           </ShakeOnWrong>
           <Keypad value={pin} onChange={setPin} onSubmit={parentUnlock} />
-          <button type="button" className="min-h-touch underline" onClick={() => { setParentMode(false); setPin(""); }}>Back</button>
+          {!calm && <button type="button" className="min-h-touch underline" onClick={() => { setParentMode(false); setPin(""); }}>Back</button>}
         </>
       ) : (
         <>
