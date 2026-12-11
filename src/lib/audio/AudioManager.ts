@@ -79,6 +79,7 @@ class AudioManager {
   unlock() {
     const ctx = Howler.ctx;
     if (ctx && ctx.state === "suspended") void ctx.resume();
+    this.prewarm();
     const synth = typeof window === "undefined" ? undefined : window.speechSynthesis;
     if (synth && !this.speechUnlocked) {
       this.speechUnlocked = true;
@@ -102,17 +103,32 @@ class AudioManager {
   }
 
   /** step 0-9 maps to a pentatonic pitch, so progress is audible. */
-  playNote(step: number) {
+  playNote(step: number, kind: "tap" | "warm" | "bright" = "tap") {
     if (!this.soundEnabled) return;
     // Drop taps closer than 40 ms so rapid mashing doesn't stack into a buzz.
     const now = Date.now();
     if (now - this.lastTapAt < 40) return;
     this.lastTapAt = now;
     // Two timbres and a little random detune keep repeated taps from sounding identical.
-    const v = Math.floor(Math.random() * 2);
+    // "warm" and "bright" pin a timbre so different actions (landing vs. scoring) sound different.
+    const v = kind === "warm" ? 0 : kind === "bright" ? 1 : Math.floor(Math.random() * 2);
     const h = this.get(`note-${step}-${v}`, () => tones.tap(step, v), { volume: 0.7 });
     h.rate(0.97 + Math.random() * 0.06);
     h.play();
+    this.buzz(8);
+  }
+
+  /** A tiny haptic tick where the browser supports it (Android Chrome; not iOS Safari). Follows the sound setting. */
+  private buzz(ms: number) {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(ms);
+  }
+
+  /** Builds the ten tap notes ahead of time so the first tap isn't delayed by sample generation. */
+  private prewarmed = false;
+  private prewarm() {
+    if (this.prewarmed) return;
+    this.prewarmed = true;
+    for (let step = 0; step < 10; step++) for (let v = 0; v < 2; v++) this.get(`note-${step}-${v}`, () => tones.tap(step, v), { volume: 0.7 });
   }
 
   /** A xylophone bar at any pitch (Hz), for the music games. */

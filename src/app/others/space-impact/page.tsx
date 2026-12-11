@@ -131,8 +131,8 @@ export default function SpaceImpactPage() {
       const events = stepSpace(s, input.current, dt);
       input.current.missile = false; // a missile press counts once
       for (const e of events) {
-        if (e === "missile") audioManager.playNote(2);
-        else if (e === "kill") audioManager.playNote(7);
+        if (e === "missile") audioManager.playNote(2, "warm");
+        else if (e === "kill") audioManager.playNote(7, "bright");
         else if (e === "hit") audioManager.play("failure");
         else if (e === "pickup") audioManager.play("success");
         else if (e === "bossdown") audioManager.play("reward");

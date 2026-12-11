@@ -106,8 +106,8 @@ export default function CityBloxxPage() {
       if (ev) {
         setScore(s.score);
         setLives(s.lives);
-        if (ev === "perfect") audioManager.playNote(Math.min(9, 4 + s.combo));
-        else if (ev === "land") audioManager.playNote(2);
+        if (ev === "perfect") audioManager.playNote(Math.min(9, 4 + s.combo), "bright");
+        else if (ev === "land") audioManager.playNote(2, "warm");
         else audioManager.play("failure");
         if (ev === "over") {
           if (saveBest("city-bloxx", s.score)) setBest(s.score);
