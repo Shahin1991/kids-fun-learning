@@ -6,7 +6,7 @@ import { makeTitle } from "@/lib/toy3d/bubble";
 import { addToyRoom } from "@/lib/toy3d/scenery";
 import { Spring } from "@/lib/toy3d/spring";
 import { ToyScene, type PickInfo, type ToyOptions } from "@/lib/toy3d/ToyScene";
-import { sampleStrokes } from "./trace";
+import { distToSegment, isTraced, sampleStrokes, TRACE_REACH } from "./trace";
 
 export type LetterMode = "learn" | "trace";
 export type LetterSet = "letters" | "numbers";
@@ -104,7 +104,10 @@ export class LetterEngine extends ToyScene {
   private bigScale = 3;
   private objPos = new THREE.Vector3(4, 4, 0);
   private beads: Bead[] = [];
-  private nextBead = 0;
+  /** Beads touched so far (any order). */
+  private litCount = 0;
+  /** Previous touch point in glyph units, so a fast drag still lights the beads it passed over. */
+  private lastLocal: { x: number; y: number } | null = null;
   private traceGroup: THREE.Group | null = null;
   private beadGeo = new THREE.SphereGeometry(1, 14, 10);
   private pressed = false;
@@ -425,7 +428,8 @@ export class LetterEngine extends ToyScene {
     }
     this.traceGroup = null;
     this.beads = [];
-    this.nextBead = 0;
+    this.litCount = 0;
+    this.lastLocal = null;
   }
 
   private rebuildTrace() {
@@ -456,16 +460,18 @@ export class LetterEngine extends ToyScene {
     if (!p) return;
     const lx = (p.x - this.bigPos.x) / this.bigScale;
     const ly = (p.y - this.bigPos.y) / this.bigScale;
-    while (this.nextBead < this.beads.length) {
-      const b = this.beads[this.nextBead];
-      if (Math.hypot(lx - b.x, ly - b.y) > 0.34) break;
+    const from = this.lastLocal ?? { x: lx, y: ly };
+    this.lastLocal = { x: lx, y: ly };
+    // Any bead the finger passes near lights up, in any order; 70% of them is a success.
+    for (const b of this.beads) {
+      if (b.lit || distToSegment(b.x, b.y, from.x, from.y, lx, ly) > TRACE_REACH) continue;
       b.lit = true;
       b.pop.kick(this.reduced ? 0 : 6);
       (b.mesh.material as THREE.MeshBasicMaterial).color.setHex(this.big?.color ?? 0xffd93d);
-      this.nextBead++;
-      this.opts.onTrace?.({ n: this.nextBead, total: this.beads.length });
+      this.litCount++;
+      this.opts.onTrace?.({ n: this.litCount, total: this.beads.length });
     }
-    if (this.nextBead >= this.beads.length) this.finishTrace();
+    if (isTraced(this.litCount, this.beads.length)) this.finishTrace();
   }
 
   private finishTrace() {
@@ -507,6 +513,7 @@ export class LetterEngine extends ToyScene {
 
   protected onUp() {
     this.pressed = false;
+    this.lastLocal = null;
   }
 
   // ---- simulation ----
@@ -550,9 +557,10 @@ export class LetterEngine extends ToyScene {
       if (isEmoji && this.emoji) o.sprite.scale.set(this.emoji.w * p, this.emoji.h * p, 1);
       else o.sprite.scale.set(5.2 * p, 1.8 * p, 1);
     }
+    const hintAt = this.beads.findIndex((x) => !x.lit);
     this.beads.forEach((b, i) => {
       const k = Math.max(0, b.pop.step(dt));
-      const hint = i === this.nextBead && this.mode === "trace" ? 1 + Math.sin(t * 8) * 0.35 : 1;
+      const hint = i === hintAt && this.mode === "trace" ? 1 + Math.sin(t * 8) * 0.35 : 1;
       b.mesh.scale.setScalar((i === 0 ? 0.1 : 0.065) * (b.lit ? 1.5 : hint) * (1 + k * 0.6));
     });
     if (this.doneIn > 0) {

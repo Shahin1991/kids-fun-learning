@@ -34,3 +34,20 @@ export function sampleStrokes(strokes: Stroke[], step = 0.14): Bead[] {
   });
   return beads;
 }
+
+/** The letter counts as traced once this share of its beads has been touched, in any order. */
+export const TRACE_DONE = 0.7;
+
+/** How far from a bead (in glyph units) a touch still counts as on the shape. */
+export const TRACE_REACH = 0.34;
+
+/** Shortest distance from point (px, py) to the segment a-b; a === b gives the distance to the point. */
+export function distToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+export const isTraced = (lit: number, total: number) => total > 0 && lit / total >= TRACE_DONE;
