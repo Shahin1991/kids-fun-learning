@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// A whole wash takes 15-30 s, and some tests do two
+test.describe.configure({ timeout: 60_000 });
+
 const car = (page: Page) => page.getByRole("img", { name: /to wash\. Rub it clean/ });
 const sparkle = (page: Page) => page.getByRole("button", { name: "Tap the sparkle" });
 
@@ -7,13 +10,18 @@ const sparkle = (page: Page) => page.getByRole("button", { name: "Tap the sparkl
 const soaps = (page: Page) => page.getByRole("group", { name: "Soaps" });
 const lever = (page: Page) => page.getByRole("button", { name: "Pull the lever" });
 
-/** Rubs back and forth until the car is rinsed, then pulls the lever for the brushes and the dryer. */
+/** Rubs back and forth, lifting now and then, until the car is rinsed; then pulls the lever for the brushes and the dryer. */
 async function wash(page: Page) {
   const b = (await car(page).boundingBox())!;
   await page.mouse.move(b.x + 20, b.y + b.height * 0.3);
   await page.mouse.down();
   for (let i = 0; i < 60 && !(await lever(page).count()); i++) {
     await page.mouse.move(i % 2 ? b.x + 20 : b.x + b.width - 20, b.y + b.height * (0.25 + 0.09 * (i % 6)), { steps: 10 });
+    // The tool only changes when the finger lifts
+    if (i % 3 === 2) {
+      await page.mouse.up();
+      await page.mouse.down();
+    }
   }
   await page.mouse.up();
   await lever(page).dispatchEvent("pointerdown");
@@ -53,7 +61,6 @@ test("pick a car, find the friend in the mud, wash it, and it drives off to the 
 });
 
 test("a fast finish does not end the next car's wash", async ({ page }) => {
-  test.setTimeout(60_000); // two whole washes
   await page.clock.install();
   await page.goto("/toddler/car-wash");
   const choices = page.getByRole("button", { name: /^Wash the / });
@@ -93,7 +100,6 @@ test("the whole car fits, and the bay fills most of the screen", async ({ page }
 });
 
 test("soap can be swapped, and a jump in the puddle makes the same car muddy again", async ({ page }) => {
-  test.setTimeout(60_000); // two whole washes
   await page.goto("/toddler/car-wash");
   await page.getByRole("button", { name: /^Wash the / }).first().dispatchEvent("click");
   await expect(soaps(page)).toBeVisible();
@@ -110,4 +116,29 @@ test("soap can be swapped, and a jump in the puddle makes the same car muddy aga
   // A new friend is hiding, and the car can be washed again
   await expect(page.getByRole("img", { name: /was hiding!/ })).toHaveCount(0);
   await wash(page);
+});
+
+test("the tool never changes under a rubbing finger, only when it lifts or rests", async ({ page }) => {
+  await page.goto("/toddler/car-wash");
+  await page.getByRole("button", { name: /^Wash the / }).first().dispatchEvent("click");
+  await expect(soaps(page)).toBeVisible();
+  await page.waitForTimeout(1200);
+  const b = (await car(page).boundingBox())!;
+  // Far more rubbing than a step needs, without letting go
+  const rub = async () => {
+    for (let i = 0; i < 14; i++) await page.mouse.move(i % 2 ? b.x + 20 : b.x + b.width - 20, b.y + b.height * (0.25 + 0.09 * (i % 6)), { steps: 10 });
+  };
+  await page.mouse.move(b.x + 20, b.y + b.height * 0.3);
+  await page.mouse.down();
+  await rub();
+  await expect(soaps(page)).toBeVisible();
+  await page.mouse.up();
+  await expect(soaps(page)).toHaveCount(0);
+
+  await page.mouse.down();
+  await rub();
+  await expect(lever(page)).toHaveCount(0);
+  // Resting the finger is enough, so a palm on the screen can't hold the game up
+  await expect(lever(page)).toBeVisible({ timeout: 5000 });
+  await page.mouse.up();
 });

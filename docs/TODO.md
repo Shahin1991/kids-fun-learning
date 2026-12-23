@@ -173,7 +173,7 @@ drive-off), a pick-a-car screen, an animal hiding in each car's mud, a bay that 
 lever that starts the brushes and the dryer.
 
 - [x] Wheels that scrub clean and spin, a choice of soaps, and a puddle that makes the car muddy again.
-- [ ] Change tools only when the finger lifts.
+- [x] Change tools only when the finger lifts (or rests).
 
 Built: tap-the-sparkles shine step, squash as the car gets cleaner, idle prompt, swelling foam,
 water spray, scrub/hiss/horn sounds, a rainbow, a horn button, and a fire truck and police car.

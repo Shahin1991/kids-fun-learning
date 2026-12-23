@@ -40,6 +40,8 @@ const lineUp = (last: Car | null): Visit[] => pickChoices(last).map(muddy);
 const LEAVE_MS = 12000;
 /** A found friend's call and line get this long before the next instruction */
 const FRIEND_LINE_MS = 2600;
+/** A finished step waits for the finger to lift, or to rest this long, before the tool changes */
+const REST_MS = 1500;
 /** The big machine: brushes sweep the car, then the dryer blows. Both start with one pull of the lever. */
 const BRUSH_MS = 3000;
 const DRY_MS = 1500;
@@ -499,6 +501,8 @@ export default function CarWash() {
   /** Distance rubbed since the last squeak, so the sound follows the finger */
   const sndDist = useRef(0);
   const leaveFn = useRef<(() => void) | null>(null);
+  /** The step is done, but the finger is still rubbing: keep the tool until it lifts */
+  const stepDone = useRef(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const phaseRef = useRef(phase);
   useEffect(() => {
@@ -668,6 +672,7 @@ export default function CarWash() {
     }
     g.restore();
     start.current.mud = coveredCount(measure(m));
+    stepDone.current = false;
     foundAt.current = null;
     wheelRub.current = [0, 0];
     rubbing.current = false;
@@ -877,6 +882,10 @@ export default function CarWash() {
   /** `at` is the time of the rub that caused the check */
   const progress = (at: number) => {
     const ph = phaseRef.current;
+    if (stepDone.current) {
+      if (!rubbing.current) nextStep(at);
+      return;
+    }
     if (ph === "scrub") {
       const alpha = measure(mud.current!);
       const f = cleared(start.current.mud, alpha);
@@ -887,19 +896,7 @@ export default function CarWash() {
       cheerTier(f);
       if (f < STEP_DONE) return;
       mud.current!.getContext("2d")!.clearRect(0, 0, mud.current!.width, mud.current!.height);
-      start.current.foam = coveredCount(measure(foam.current!));
-      phaseRef.current = "rinse";
-      setPhase("rinse");
-      // Wheels that were missed give themselves a spin and come clean too
-      setTurns((all) => all.map((t, i) => (wheelRub.current[i] < WHEEL_RUB ? t + 2 : t)));
-      setDirt(NO_TURNS);
-      setClean(0);
-      celebrate("🫧");
-      audioManager.play("success");
-      // Let a friend found a moment ago finish its line first
-      const wait = FRIEND_LINE_MS - (at - (foundAt.current ?? 0));
-      if (wait > 0) later(() => phaseRef.current === "rinse" && audioManager.speak(STEPS[1].say), wait);
-      else audioManager.speak(STEPS[1].say);
+      endStep(at);
     } else if (ph === "rinse") {
       const f = cleared(start.current.foam, measure(foam.current!));
       setClean(f / STEP_DONE);
@@ -907,10 +904,46 @@ export default function CarWash() {
       cheerTier(f);
       if (f < STEP_DONE) return;
       foam.current!.getContext("2d")!.clearRect(0, 0, foam.current!.width, foam.current!.height);
-      celebrate("🫧");
-      audioManager.play("success");
-      startLever();
+      endStep(at);
     }
+  };
+
+  /** Cheer straight away, but never swap the tool under a rubbing finger */
+  const endStep = (at: number) => {
+    stepDone.current = true;
+    celebrate("🫧");
+    audioManager.play("success");
+    if (rubbing.current) whenResting();
+    else nextStep(at);
+  };
+
+  /** A finger (or a palm) left lying still must not hold the game up */
+  const whenResting = () => {
+    const seen = moves.current;
+    later(() => {
+      if (!stepDone.current) return;
+      if (moves.current === seen) nextStep(lastRub.current + REST_MS);
+      else whenResting();
+    }, REST_MS);
+  };
+
+  const nextStep = (at: number) => {
+    stepDone.current = false;
+    if (phaseRef.current === "rinse") {
+      startLever();
+      return;
+    }
+    start.current.foam = coveredCount(measure(foam.current!));
+    phaseRef.current = "rinse";
+    setPhase("rinse");
+    // Wheels that were missed give themselves a spin and come clean too
+    setTurns((all) => all.map((t, i) => (wheelRub.current[i] < WHEEL_RUB ? t + 2 : t)));
+    setDirt(NO_TURNS);
+    setClean(0);
+    // Let a friend found a moment ago finish its line first
+    const wait = FRIEND_LINE_MS - (at - (foundAt.current ?? 0));
+    if (wait > 0) later(() => phaseRef.current === "rinse" && audioManager.speak(STEPS[1].say), wait);
+    else audioManager.speak(STEPS[1].say);
   };
 
   const pickSoap = (i: number) => {
@@ -1056,6 +1089,7 @@ export default function CarWash() {
             activePointer.current = null;
             rubbing.current = false;
             setHeld(false);
+            if (working) progress(e.timeStamp);
           }}
           onPointerLeave={() => {
             setPointer(null);
