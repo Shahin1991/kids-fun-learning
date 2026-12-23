@@ -169,12 +169,13 @@ Still to do:
 ## Car Wash: ideas not built yet
 
 Full plan: `docs/CAR_WASH_REDESIGN_RESEARCH.md`. Built from it: stage 0 (the freeze and the missing
-drive-off), a pick-a-car screen, and an animal hiding in each car's mud.
+drive-off), a pick-a-car screen, an animal hiding in each car's mud, a bay that fills the screen, and a big
+lever that starts the brushes and the dryer.
+
+- [ ] Wash the wheels; change tools only when the finger lifts; a choice of soaps; a puddle on the way out.
 
 Built: tap-the-sparkles shine step, squash as the car gets cleaner, idle prompt, swelling foam,
 water spray, scrub/hiss/horn sounds, a rainbow, a horn button, and a fire truck and police car.
 
-- [ ] Make the wash bay fill the screen: the car is 20 % of an upright phone, and cut off on a sideways one.
-- [ ] Brush rollers and a drive-through tunnel (tap a big button, spinning brushes clean a strip).
 - [ ] Mess variety: paint, leaves, cake, snow.
 - [ ] A tractor.

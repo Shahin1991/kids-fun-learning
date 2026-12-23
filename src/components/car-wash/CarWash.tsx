@@ -20,7 +20,7 @@ const IDLE_MS = 9000;
 /** The shine step finishes by itself after this long, so nobody is ever stuck */
 const SHINE_MAX_MS = 14000;
 
-type Phase = "pick" | "arrive" | "scrub" | "rinse" | "shine" | "leave";
+type Phase = "pick" | "arrive" | "scrub" | "rinse" | "lever" | "brush" | "shine" | "leave";
 type Mood = "muddy" | "giggle" | "happy";
 
 /** A muddy car waiting to be picked, with the friend hiding in its mud. The same car then drives in. */
@@ -38,6 +38,17 @@ const lineUp = (last: Car | null): Visit[] =>
   });
 /** A found friend's call and line get this long before the next instruction */
 const FRIEND_LINE_MS = 2600;
+/** The big machine: brushes sweep the car, then the dryer blows. Both start with one pull of the lever. */
+const BRUSH_MS = 3000;
+const DRY_MS = 1500;
+/** Nobody pulled the lever: ask again, then pull it for them */
+const LEVER_ASK_MS = 7000;
+const LEVER_AUTO_MS = 14000;
+const LEVER_LINE = "Pull, pull, pull!";
+/** The car box is as big as the bay allows. Widths are in units of the bay, so it fits any screen (see the bay's container). */
+const CAR_W = "min(106cqw, calc((100cqh - 3.5rem) * 1.667))";
+/** Road left under the car: about a third of the spare height, so a tall bay doesn't leave it at the very bottom */
+const CAR_GAP = `max(0.25rem, calc((100cqh - 2rem - ${CAR_W} * 0.6) * 0.3))`;
 const PICK_LINE = "Which car shall we wash?";
 
 /** The body: everything that bobs on the springs (the wheels and shadow stay on the ground). */
@@ -184,14 +195,14 @@ function CarFace({ car, mood, look, glint, reduced }: { car: Car; mood: Mood; lo
 function CarPicker({ visits, reduced, onPick }: { visits: Visit[]; reduced: boolean; onPick: (v: Visit) => void }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   return (
-    <div className="grid w-full grid-cols-1 place-items-center gap-3 py-4 sm:min-h-72 sm:grid-cols-3">
+    <div className="absolute inset-x-0 bottom-0 top-14 flex items-center justify-evenly pb-3 [@container_(orientation:portrait)]:flex-col">
       {visits.map((v, i) => (
         <motion.button
           key={`${v.car.name}-${i}`}
           type="button"
           aria-label={`Wash the ${v.car.name}`}
           onClick={() => onPick(v)}
-          className="relative aspect-[400/240] h-[min(9.5rem,17dvh)] max-w-full rounded-3xl sm:h-auto sm:w-full"
+          className="relative aspect-[400/240] w-[min(31cqw,calc((100cqh-5rem)*1.6))] rounded-3xl [@container_(orientation:portrait)]:w-[min(88cqw,calc((100cqh-5rem)*0.5))]"
           initial={reduced ? false : { x: -120, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
           transition={{ type: "spring", stiffness: 120, damping: 14, delay: i * 0.12 }}
@@ -217,6 +228,83 @@ function CarPicker({ visits, reduced, onPick }: { visits: Visit[]; reduced: bool
         </motion.button>
       ))}
     </div>
+  );
+}
+
+const BRISTLES = Array.from({ length: 24 }, (_, i) => (i / 24) * Math.PI * 2);
+
+/** Two big fluffy brushes on arms from the ceiling: they roll across the car, past each other and back. */
+function Brushes({ reduced }: { reduced: boolean }) {
+  return (
+    <svg viewBox="0 0 400 240" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden>
+      {[
+        { a: "#ff8fb1", b: "#ffd93d", from: 20, to: 380 },
+        { a: "#5cc8ff", b: "#6bcb77", from: 380, to: 20 },
+      ].map(({ a, b, from, to }, k) => (
+        <motion.g
+          key={a}
+          initial={reduced ? { x: from, y: 80, opacity: 0 } : { x: from, y: -260 }}
+          animate={reduced ? { opacity: [0, 1, 1, 0] } : { x: [from, from, to, from, from], y: [-260, 80, 80, 80, -260] }}
+          transition={{ duration: BRUSH_MS / 1000, times: reduced ? [0, 0.2, 0.8, 1] : [0, 0.18, 0.5, 0.82, 1], ease: "easeInOut" }}
+        >
+          <rect x={-7} y={-900} width={14} height={900} fill="#8d909a" />
+          <motion.g initial={{ rotate: 0 }} animate={reduced ? undefined : { rotate: k ? -1440 : 1440 }} transition={{ duration: BRUSH_MS / 1000, ease: "linear" }}>
+            {BRISTLES.map((t, i) => (
+              <line key={i} x1={0} y1={0} x2={Math.cos(t) * 68} y2={Math.sin(t) * 68} stroke={i % 2 ? a : b} strokeWidth={16} strokeLinecap="round" />
+            ))}
+            <circle r={20} fill="#fff" stroke={INK} strokeWidth={4} />
+            <circle cx={9} r={4} fill={INK} />
+          </motion.g>
+        </motion.g>
+      ))}
+    </svg>
+  );
+}
+
+/** Warm wind from the dryer, streaming over the car. */
+function Wind() {
+  return (
+    <svg viewBox="0 0 400 240" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden>
+      {[20, 62, 104, 146, 184].map((y, i) => (
+        <motion.path
+          key={y}
+          d={`M0 ${y} q30 -16 60 0 t60 0 t60 0`}
+          fill="none"
+          stroke="#fff"
+          strokeWidth={8}
+          strokeLinecap="round"
+          initial={{ x: 420, opacity: 0 }}
+          animate={{ x: -240, opacity: [0, 0.95, 0.95, 0] }}
+          transition={{ duration: 0.7, delay: i * 0.09, repeat: 1, ease: "linear" }}
+        />
+      ))}
+    </svg>
+  );
+}
+
+/** The big lever. One touch pulls it: a drag would be too hard for the youngest. */
+function Lever({ pulled, nudge, reduced, onPull }: { pulled: boolean; nudge: boolean; reduced: boolean; onPull: () => void }) {
+  return (
+    <motion.button
+      type="button"
+      aria-label="Pull the lever"
+      disabled={pulled}
+      onPointerDown={onPull}
+      onClick={(e) => e.detail === 0 && onPull()}
+      className="h-28 w-40 touch-none select-none rounded-3xl bg-kid-yellow shadow-lg short:w-28"
+      initial={reduced ? false : { scale: 0 }}
+      animate={reduced || pulled ? { scale: 1 } : { scale: nudge ? [1, 1.18, 1] : [1, 1.06, 1] }}
+      transition={reduced || pulled ? { duration: 0.2 } : { repeat: Infinity, duration: nudge ? 0.6 : 1.2, ease: "easeInOut" }}
+    >
+      <svg viewBox="0 0 160 112" className="h-full w-full" aria-hidden>
+        <motion.g style={{ transformOrigin: "80px 92px", transformBox: "view-box" }} initial={{ rotate: -42 }} animate={{ rotate: pulled ? 42 : reduced ? -42 : [-42, -30, -42] }} transition={pulled ? { type: "spring", stiffness: 260, damping: 12 } : { repeat: reduced ? 0 : Infinity, duration: 1.2, ease: "easeInOut" }}>
+          <line x1={80} y1={92} x2={80} y2={32} stroke="#8d909a" strokeWidth={12} strokeLinecap="round" />
+          <circle cx={80} cy={26} r={18} fill="#ff4d4d" stroke={INK} strokeWidth={4} />
+          <circle cx={74} cy={20} r={5} fill="#fff" opacity={0.8} />
+        </motion.g>
+        <path d="M44 106 Q44 82 80 82 Q116 82 116 106 Z" fill="#3b82f6" stroke={INK} strokeWidth={4} strokeLinejoin="round" />
+      </svg>
+    </motion.button>
   );
 }
 
@@ -352,6 +440,8 @@ export default function CarWash() {
   /** Shine step: the sparkles to tap, and whether the car is cheering that it is done */
   const [sparkles, setSparkles] = useState<{ x: number; y: number; got: boolean }[]>([]);
   const [cheer, setCheer] = useState(false);
+  /** The second half of the big machine: the dryer */
+  const [drying, setDrying] = useState(false);
   /** The sponge or shower hops to say "rub me" after a quiet spell */
   const [nudge, setNudge] = useState(false);
   const squash = useAnimationControls();
@@ -645,7 +735,40 @@ export default function CarWash() {
     void squash.start({ scaleX: [1, 1.05, 0.97, 1], scaleY: [1, 0.93, 1.04, 1], rotate: [0, -1.5, 1.2, 0], transition: { duration: 0.45, ease: "easeOut" } });
   };
 
-  /** Rinse is done: the child taps the sparkles to dry and shine the car (it finishes by itself if they wander off) */
+  /** Rinse is done: one pull of the lever starts the brushes (it pulls itself if they wander off) */
+  const startLever = () => {
+    phaseRef.current = "lever";
+    setPhase("lever");
+    setHeld(false);
+    setNudge(false);
+    setDrying(false);
+    rubbing.current = false;
+    later(() => phaseRef.current === "lever" && audioManager.speak(LEVER_LINE), 700);
+    later(() => {
+      if (phaseRef.current !== "lever") return;
+      setNudge(true);
+      audioManager.speak(LEVER_LINE);
+    }, LEVER_ASK_MS);
+    later(pullLever, LEVER_AUTO_MS);
+  };
+
+  const pullLever = () => {
+    if (phaseRef.current !== "lever") return;
+    phaseRef.current = "brush";
+    setPhase("brush");
+    setNudge(false);
+    audioManager.playSfx("knock");
+    // Swish, swish... then the wind
+    for (let t = 450; t < BRUSH_MS - 400; t += 260) later(() => audioManager.playSfx("scrub", 0.5), t);
+    later(() => {
+      setDrying(true);
+      audioManager.playSfx("whoosh", 0.7);
+      later(() => audioManager.playSfx("whoosh", 0.7), 500);
+    }, BRUSH_MS);
+    later(startShine, BRUSH_MS + DRY_MS);
+  };
+
+  /** The car is dry: the child taps the sparkles to make it shine (it finishes by itself if they wander off) */
   const startShine = () => {
     phaseRef.current = "shine";
     setPhase("shine");
@@ -733,13 +856,9 @@ export default function CarWash() {
       cheerTier(f);
       if (f < STEP_DONE) return;
       foam.current!.getContext("2d")!.clearRect(0, 0, foam.current!.width, foam.current!.height);
-      phaseRef.current = "shine";
-      setPhase("shine");
-      setHeld(false);
-      rubbing.current = false;
       celebrate("🫧");
       audioManager.play("success");
-      startShine();
+      startLever();
     }
   };
 
@@ -763,7 +882,7 @@ export default function CarWash() {
   };
 
   const tool = phase === "rinse" ? STEPS[1].tool : STEPS[0].tool;
-  const mood: Mood = working && held ? "giggle" : phase === "arrive" || phase === "scrub" ? "muddy" : "happy";
+  const mood: Mood = (working && held) || phase === "brush" ? "giggle" : phase === "arrive" || phase === "scrub" ? "muddy" : "happy";
 
   // The whole car: drive in, hop for joy, then wind up and zoom off
   let carMove: TargetAndTransition = { x: "0%" };
@@ -787,7 +906,7 @@ export default function CarWash() {
     } else if (phase === "arrive") {
       bodyMove = { y: 0, rotate: [0, 3, -1.2, 0], scaleY: 1 };
       bodyTween = { rotate: { duration: 0.6, ease: "easeOut" } };
-    } else if (working && held) {
+    } else if ((working && held) || phase === "brush") {
       bodyMove = { y: 0, rotate: [-0.7, 0.7, -0.7], scaleY: 1 };
       bodyTween = { rotate: { repeat: Infinity, duration: 0.24 } };
     } else if (working) {
@@ -797,8 +916,8 @@ export default function CarWash() {
   }
 
   return (
-    <div className="flex flex-1 flex-col items-center gap-4">
-      <div className="relative w-full max-w-3xl overflow-hidden rounded-3xl bg-gradient-to-b from-sky-200 to-sky-100 px-3 pt-10 pb-6 shadow-inner dark:from-sky-900 dark:to-slate-800">
+    <div className="flex min-h-0 flex-1 flex-col items-center gap-3 short:flex-row">
+      <div className="relative min-h-0 w-full flex-1 overflow-hidden rounded-3xl bg-gradient-to-b from-sky-200 to-sky-100 shadow-inner [container-type:size] short:h-full dark:from-sky-900 dark:to-slate-800">
         {/* wash bay: a sign, swaying curtain strips, drifting bubbles and the floor */}
         <div className="absolute inset-x-0 top-0 z-10 flex h-8 items-center justify-center bg-kid-blue text-lg font-extrabold tracking-widest text-white" aria-hidden>
           🫧 WASH 🫧
@@ -825,15 +944,15 @@ export default function CarWash() {
               aria-hidden
             />
           ))}
-        <div className="absolute inset-x-0 bottom-0 h-10 bg-slate-300 dark:bg-slate-600" aria-hidden />
+        <div className="absolute inset-x-0 bottom-0 bg-slate-300 dark:bg-slate-600" style={{ height: `calc(${CAR_GAP} + ${CAR_W} * 0.12)` }} aria-hidden />
         {phase === "pick" ? (
           <CarPicker visits={visits} reduced={reduced} onPick={pick} />
         ) : (
         <motion.div
           key={count}
           ref={box}
-          className="relative mx-auto aspect-[400/240] w-full max-w-2xl touch-none select-none"
-          style={{ transformOrigin: "50% 85%" }}
+          className="absolute aspect-[400/240] touch-none select-none"
+          style={{ transformOrigin: "50% 85%", width: CAR_W, bottom: CAR_GAP, left: `calc((100cqw - ${CAR_W}) / 2)` }}
           initial={reduced ? false : { x: "-120%" }}
           animate={carMove}
           transition={carTween}
@@ -898,7 +1017,7 @@ export default function CarWash() {
             ))}
           {!reduced && phase === "shine" && (
             // A rainbow arches over the clean car, then fades
-            <svg viewBox="0 0 400 240" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+            <svg viewBox="0 0 400 240" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden>
               {RAINBOW.map((c, i) => {
                 const r = 178 - i * 9;
                 return (
@@ -937,6 +1056,8 @@ export default function CarWash() {
                 {sp.got && reduced ? "" : "✨"}
               </motion.button>
             ))}
+          {phase === "brush" && !drying && <Brushes reduced={reduced} />}
+          {phase === "brush" && drying && !reduced && <Wind />}
           <AnimatePresence>
             {fx.map((d) =>
               d.kind === "drop" ? (
@@ -1004,7 +1125,26 @@ export default function CarWash() {
             </motion.span>
           ))}
       </div>
-      <div className={`flex items-center gap-3 ${phase === "pick" ? "invisible" : ""}`} aria-live="polite">
+      {/* The shelf: one thing at a time, in the same place, so the bay never changes size */}
+      <div className="flex h-28 shrink-0 items-center justify-center short:h-full short:w-32">
+      {phase === "lever" || phase === "brush" ? (
+        <Lever pulled={phase === "brush"} nudge={nudge} reduced={reduced} onPull={pullLever} />
+      ) : phase === "shine" && cheer ? (
+              <motion.button
+          type="button"
+          initial={reduced ? false : { scale: 0 }}
+          animate={reduced ? { scale: 1 } : { scale: [1, 1.1, 1] }}
+          transition={reduced ? { type: "spring", stiffness: 500, damping: 14 } : { repeat: Infinity, duration: 1.2, ease: "easeInOut" }}
+          className="min-h-touch rounded-full bg-kid-orange px-8 py-3 text-3xl font-extrabold text-white shadow-lg short:px-2 short:text-xl active:scale-95"
+          onClick={() => {
+            audioManager.playSfx("horn");
+            leaveFn.current?.();
+          }}
+        >
+          📯 Beep beep!
+        </motion.button>
+      ) : (
+      <div className={`flex items-center gap-3 short:flex-col short:gap-2 ${phase === "pick" ? "invisible" : ""}`} aria-live="polite">
         {STEPS.map((s, i) => {
           const done = (phase === "rinse" && i === 0) || phase === "shine" || phase === "leave";
           const now = (phase === "scrub" && i === 0) || (phase === "rinse" && i === 1);
@@ -1018,21 +1158,8 @@ export default function CarWash() {
           ✨
         </StepBadge>
       </div>
-      {phase === "shine" && cheer && (
-        <motion.button
-          type="button"
-          initial={reduced ? false : { scale: 0 }}
-          animate={reduced ? { scale: 1 } : { scale: [1, 1.1, 1] }}
-          transition={reduced ? { type: "spring", stiffness: 500, damping: 14 } : { repeat: Infinity, duration: 1.2, ease: "easeInOut" }}
-          className="min-h-touch rounded-full bg-kid-orange px-8 py-3 text-3xl font-extrabold text-white shadow-lg active:scale-95"
-          onClick={() => {
-            audioManager.playSfx("horn");
-            leaveFn.current?.();
-          }}
-        >
-          📯 Beep beep!
-        </motion.button>
       )}
+      </div>
     </div>
   );
 }

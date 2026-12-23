@@ -12,9 +12,9 @@ import CarWash from "@/components/car-wash/CarWash";
 export default function CarWashPage() {
   const router = useRouter();
   return (
-    <PageContainer>
+    <PageContainer className="h-dvh !gap-3 !p-3">
       {/* Hold-to-leave instead of the plain home link, so a toddler can't exit mid-wash by accident. */}
-      <header className="flex items-center justify-between gap-2 sm:gap-3">
+      <header className="flex shrink-0 items-center justify-between gap-2 sm:gap-3">
         <HoldToExitButton onExit={() => router.push("/")} />
         <SpeakTitle title="Car Wash" />
         <ProgressStars moduleId="car-wash" />

@@ -3,15 +3,19 @@ import { expect, test, type Page } from "@playwright/test";
 const car = (page: Page) => page.getByRole("img", { name: /to wash\. Rub it clean/ });
 const sparkle = (page: Page) => page.getByRole("button", { name: "Tap the sparkle" });
 
-/** Rubs back and forth until the sparkles come out. */
+const lever = (page: Page) => page.getByRole("button", { name: "Pull the lever" });
+
+/** Rubs back and forth until the car is rinsed, then pulls the lever for the brushes and the dryer. */
 async function wash(page: Page) {
   const b = (await car(page).boundingBox())!;
   await page.mouse.move(b.x + 20, b.y + b.height * 0.3);
   await page.mouse.down();
-  for (let i = 0; i < 60 && !(await sparkle(page).count()); i++) {
+  for (let i = 0; i < 60 && !(await lever(page).count()); i++) {
     await page.mouse.move(i % 2 ? b.x + 20 : b.x + b.width - 20, b.y + b.height * (0.25 + 0.09 * (i % 6)), { steps: 10 });
   }
   await page.mouse.up();
+  await lever(page).dispatchEvent("pointerdown");
+  await expect(sparkle(page)).toHaveCount(6, { timeout: 8000 });
 }
 
 /** Taps all six sparkles, however the car is moving. */
@@ -65,5 +69,23 @@ test("a fast finish does not end the next car's wash", async ({ page }) => {
   await page.clock.runFor(12_000);
   await expect(scrubbing).toHaveClass(/bg-kid-yellow/);
   await wash(page);
-  await expect(sparkle(page)).toHaveCount(6);
+});
+
+test("the whole car fits, and the bay fills most of the screen", async ({ page }) => {
+  for (const [width, height, share] of [[390, 844, 0.6], [844, 390, 0.4], [1024, 768, 0.6], [320, 568, 0.5]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/toddler/car-wash");
+    const choices = page.getByRole("button", { name: /^Wash the / });
+    await expect(choices).toHaveCount(3);
+    for (let i = 0; i < 3; i++) await expect.poll(async () => (await choices.nth(i).boundingBox())!.x).toBeGreaterThanOrEqual(0);
+    const boxes = await Promise.all([0, 1, 2].map(async (i) => (await choices.nth(i).boundingBox())!));
+    for (const b of boxes) expect(b.y + b.height).toBeLessThanOrEqual(height);
+    await choices.first().dispatchEvent("click");
+    await expect(page.getByLabel("scrub", { exact: true })).toHaveClass(/bg-kid-yellow/);
+    const c = (await car(page).boundingBox())!;
+    expect(c.y).toBeGreaterThanOrEqual(0);
+    expect(c.y + c.height).toBeLessThanOrEqual(height);
+    const bay = (await car(page).locator("xpath=..").boundingBox())!;
+    expect((bay.width * bay.height) / (width * height)).toBeGreaterThan(share);
+  }
 });
