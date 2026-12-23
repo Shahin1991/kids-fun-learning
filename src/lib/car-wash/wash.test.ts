@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rng } from "@/lib/cake-bakery/recipe";
-import { BODY, CARS, cleared, coveredCount, mudSplats, SPARKLES, sparkleSpots, WHEELS } from "./wash";
+import { ANIMALS } from "@/data/animals";
+import { BODY, CARS, cleared, coveredCount, FACE, FRIENDS, HIDE_R, hideSpot, mudSplats, pickChoices, SPARKLES, sparkleSpots, uncovered, WHEELS } from "./wash";
 
 describe("car wash", () => {
   it("has a body outline and two wheels for every kind of car", () => {
@@ -43,5 +44,38 @@ describe("car wash", () => {
     }
     for (let i = 0; i < spots.length; i++)
       for (let j = i + 1; j < spots.length; j++) expect(Math.hypot(spots[i].x - spots[j].x, (spots[i].y - spots[j].y) * 1.6)).toBeGreaterThan(12);
+  });
+
+  it("offers three different cars, and always the one just washed", () => {
+    const r = rng(7);
+    for (let i = 0; i < 60; i++) {
+      const last = i % 4 === 0 ? null : CARS[i % CARS.length];
+      const picks = pickChoices(last, r);
+      expect(picks).toHaveLength(3);
+      expect(new Set(picks.map((c) => c.name)).size).toBe(3);
+      if (last) expect(picks).toContain(last);
+    }
+  });
+
+  it("hides friends clear of the wheels and the face, and only ones with a call", () => {
+    const r = rng(9);
+    for (const kind of ["hatch", "pickup", "bus"] as const) {
+      for (let i = 0; i < 100; i++) {
+        const s = hideSpot(kind, r);
+        for (const [x, y] of WHEELS[kind]) expect(Math.hypot(s.x - x, s.y - y)).toBeGreaterThan(30);
+        for (const [x, y] of [...FACE[kind].eyes, FACE[kind].mouth]) expect(Math.hypot(s.x - x, s.y - y)).toBeGreaterThan(HIDE_R);
+      }
+    }
+    for (const id of FRIENDS) expect(ANIMALS.find((a) => a.id === id)?.sound).toBeTruthy();
+  });
+
+  it("knows when the mud over a friend is gone", () => {
+    const spot = { x: 200, y: 120 };
+    const alpha = new Uint8Array(80 * 48).fill(255);
+    expect(uncovered(alpha, 80, 48, spot)).toBe(0);
+    // Wipe the left half of the car: about half of a friend in the middle shows
+    for (let j = 0; j < 48; j++) for (let i = 0; i < 40; i++) alpha[j * 80 + i] = 0;
+    expect(uncovered(alpha, 80, 48, spot)).toBeCloseTo(0.5, 1);
+    expect(uncovered(new Uint8Array(80 * 48), 80, 48, spot)).toBe(1);
   });
 });

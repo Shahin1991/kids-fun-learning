@@ -5,7 +5,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useAppReducedMotion } from "@/components/ReducedMotionProvider";
 import { finishActivity } from "@/lib/activity";
 import { audioManager } from "@/lib/audio/AudioManager";
-import { BODY, CARS, cleared, coveredCount, FACE, mudSplats, SPARKLES, sparkleSpots, STEP_DONE, STEPS, WHEELS, type Car } from "@/lib/car-wash/wash";
+import { ANIMALS, type TapItem } from "@/data/animals";
+import { BODY, cleared, coveredCount, FACE, FOUND_AT, FRIENDS, HIDE_R, hideSpot, mudSplats, PERCH, pickChoices, SPARKLES, sparkleSpots, STEP_DONE, STEPS, uncovered, WHEELS, type Car, type Splat } from "@/lib/car-wash/wash";
 
 const MODULE_ID = "car-wash";
 const STAR_EVERY = 2;
@@ -19,8 +20,25 @@ const IDLE_MS = 9000;
 /** The shine step finishes by itself after this long, so nobody is ever stuck */
 const SHINE_MAX_MS = 14000;
 
-type Phase = "arrive" | "scrub" | "rinse" | "shine" | "leave";
+type Phase = "pick" | "arrive" | "scrub" | "rinse" | "shine" | "leave";
 type Mood = "muddy" | "giggle" | "happy";
+
+/** A muddy car waiting to be picked, with the friend hiding in its mud. The same car then drives in. */
+interface Visit {
+  car: Car;
+  splats: Splat[];
+  friend: TapItem;
+  spot: Splat;
+}
+const lineUp = (last: Car | null): Visit[] =>
+  pickChoices(last).map((car) => {
+    const spot = hideSpot(car.kind);
+    const id = FRIENDS[Math.floor(Math.random() * FRIENDS.length)];
+    return { car, splats: [...mudSplats(car.kind), spot], friend: ANIMALS.find((a) => a.id === id)!, spot };
+  });
+/** A found friend's call and line get this long before the next instruction */
+const FRIEND_LINE_MS = 2600;
+const PICK_LINE = "Which car shall we wash?";
 
 /** The body: everything that bobs on the springs (the wheels and shadow stay on the ground). */
 function CarBody({ car }: { car: Car }) {
@@ -162,6 +180,80 @@ function CarFace({ car, mood, look, glint, reduced }: { car: Car; mood: Mood; lo
   );
 }
 
+/** The cars waiting outside. Tap one and it drives in. */
+function CarPicker({ visits, reduced, onPick }: { visits: Visit[]; reduced: boolean; onPick: (v: Visit) => void }) {
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  return (
+    <div className="grid w-full grid-cols-1 place-items-center gap-3 py-4 sm:min-h-72 sm:grid-cols-3">
+      {visits.map((v, i) => (
+        <motion.button
+          key={`${v.car.name}-${i}`}
+          type="button"
+          aria-label={`Wash the ${v.car.name}`}
+          onClick={() => onPick(v)}
+          className="relative aspect-[400/240] h-[min(9.5rem,17dvh)] max-w-full rounded-3xl sm:h-auto sm:w-full"
+          initial={reduced ? false : { x: -120, opacity: 0 }}
+          animate={{ x: 0, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 120, damping: 14, delay: i * 0.12 }}
+          whileTap={reduced ? undefined : { scale: 0.92 }}
+        >
+          {/* Each car hops in turn: "pick me!" */}
+          <motion.span className="absolute inset-0 block" animate={reduced ? undefined : { y: [0, -9, 0] }} transition={{ duration: 0.5, repeat: Infinity, repeatDelay: 2.4, delay: 0.8 + i * 0.5, ease: "easeInOut" }}>
+            <CarBody car={v.car} />
+            <svg viewBox="0 0 400 240" className="absolute inset-0 h-full w-full" aria-hidden>
+              <clipPath id={`${id}-${i}`}>
+                <path d={BODY[v.car.kind]} />
+              </clipPath>
+              <g clipPath={`url(#${id}-${i})`}>
+                {/* About half of the mud, so the colour still shows */}
+                {v.splats.filter((_, k) => k % 2 === 0).map((s, k) => (
+                  <circle key={k} cx={s.x} cy={s.y} r={s.r * 0.8} fill="#7a5230" />
+                ))}
+              </g>
+            </svg>
+            <CarFace car={v.car} mood="muddy" look={null} glint={false} reduced={reduced} />
+            <Wheels car={v.car} spinning={false} fast={false} reduced />
+          </motion.span>
+        </motion.button>
+      ))}
+    </div>
+  );
+}
+
+/** Two eyes blink out of the mud; once the mud is rubbed off, a friend pops out and rides on the car. */
+function HiddenFriend({ visit, found, reduced }: { visit: Visit; found: boolean; reduced: boolean }) {
+  const { friend, spot, car } = visit;
+  const [px, py] = PERCH[car.kind];
+  const S = 64;
+  if (!found) {
+    return (
+      <svg viewBox="0 0 400 240" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+        <motion.g style={{ transformBox: "fill-box", transformOrigin: "50% 50%" }} animate={reduced ? undefined : { scaleY: [0.05, 1, 1, 0.05, 1, 1, 0.05] }} transition={{ duration: 4, times: [0, 0.06, 0.4, 0.44, 0.48, 0.8, 0.86], repeat: Infinity, repeatDelay: 0.8 }}>
+          {[-9, 9].map((dx) => (
+            <g key={dx}>
+              <circle cx={spot.x + dx} cy={spot.y} r={7} fill="#fff" stroke={INK} strokeWidth={2} />
+              <circle cx={spot.x + dx} cy={spot.y + 1} r={3.2} fill={INK} />
+            </g>
+          ))}
+        </motion.g>
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 400 240" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" role="img" aria-label={`A ${friend.label.toLowerCase()} was hiding!`}>
+      <motion.image
+        href={friend.art}
+        width={S}
+        height={S}
+        style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}
+        initial={reduced ? false : { x: spot.x - S / 2, y: spot.y - S / 2, scale: 0.4 }}
+        animate={reduced ? { x: px - S / 2, y: py - S / 2 } : { x: [spot.x - S / 2, spot.x - S / 2, px - S / 2], y: [spot.y - S / 2, spot.y - S, py - S / 2], scale: [0.4, 1.7, 1] }}
+        transition={{ duration: reduced ? 0 : 1.3, times: [0, 0.45, 1], ease: "easeInOut" }}
+      />
+    </svg>
+  );
+}
+
 /** A soap bubble in car units, and a few of them scattered around a point. */
 interface Bubble {
   x: number;
@@ -242,9 +334,14 @@ const BAY_BUBBLES = [
 
 export default function CarWash() {
   const reduced = useAppReducedMotion();
+  /** Cars picked so far; each pick starts a new round */
   const [count, setCount] = useState(0);
-  const car = CARS[count % CARS.length];
-  const [phase, setPhase] = useState<Phase>("arrive");
+  const [visits, setVisits] = useState<Visit[]>(() => lineUp(null));
+  const [visit, setVisit] = useState<Visit>(visits[0]);
+  const car = visit.car;
+  const [found, setFound] = useState(false);
+  const foundAt = useRef<number | null>(null);
+  const [phase, setPhase] = useState<Phase>("pick");
   const [driving, setDriving] = useState(true);
   const [held, setHeld] = useState(false);
   /** How clean the current step is (0..1), for the ring on its badge */
@@ -268,6 +365,8 @@ export default function CarWash() {
   const low = useRef<HTMLCanvasElement | null>(null);
   const start = useRef({ mud: 0, foam: 0 });
   const rubbing = useRef(false);
+  /** Only the first finger on the car rubs; a second finger or a resting palm is ignored. */
+  const activePointer = useRef<number | null>(null);
   const moves = useRef(0);
   /** The last rub point (car units), so a fast swipe wipes the whole way and not just dots */
   const lastPt = useRef<{ x: number; y: number } | null>(null);
@@ -298,6 +397,17 @@ export default function CarWash() {
     }, 1000);
     return () => clearInterval(id);
   }, [working]);
+  // Ask which car to wash, and ask again after a quiet spell
+  useEffect(() => {
+    if (phase !== "pick") return;
+    const ask = () => audioManager.speak(PICK_LINE);
+    const first = setTimeout(ask, 500);
+    const again = setInterval(ask, IDLE_MS + 3000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(again);
+    };
+  }, [phase]);
   // A quiet spell while shining: make the sparkles bounce and say what to do
   const lastShineTap = useRef(0);
   useEffect(() => {
@@ -377,6 +487,11 @@ export default function CarWash() {
     };
   }, [working, car, reduced]);
   const later = (fn: () => void, ms: number) => timers.current.push(setTimeout(fn, ms));
+  /** Every timer belongs to one car: call this when its turn ends, or an old timer would finish the next car's wash. */
+  const clearTimers = () => {
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+  };
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const scale = () => (mud.current ? mud.current.width / 400 : 1);
@@ -401,6 +516,8 @@ export default function CarWash() {
 
   // A new, muddy car drives in
   useEffect(() => {
+    if (!count) return;
+    clearTimers();
     const el = box.current;
     const m = mud.current;
     const f = foam.current;
@@ -419,7 +536,7 @@ export default function CarWash() {
     g.save();
     g.scale(k, k);
     g.clip(new Path2D(BODY[car.kind]));
-    for (const s of mudSplats(car.kind)) {
+    for (const s of visit.splats) {
       g.fillStyle = "#7a5230";
       g.beginPath();
       g.arc(s.x, s.y, s.r, 0, Math.PI * 2);
@@ -431,12 +548,10 @@ export default function CarWash() {
     }
     g.restore();
     start.current.mud = coveredCount(measure(m));
-    setPhase("arrive");
-    setDriving(true);
-    setClean(0);
-    setSparkles([]);
-    setCheer(false);
-    setNudge(false);
+    foundAt.current = null;
+    rubbing.current = false;
+    activePointer.current = null;
+    pointerRef.current = null;
     tier.current = 0;
     growing.current = [];
     drops.current = [];
@@ -464,9 +579,6 @@ export default function CarWash() {
     const id = ++fxId.current;
     setFx((all) => [...all.slice(-24), newFx(id, kind, x, y)]);
   };
-
-  // Only the first finger on the car rubs; a second finger or a resting palm is ignored.
-  const activePointer = useRef<number | null>(null);
 
   const rub = (e: React.PointerEvent) => {
     if (activePointer.current !== null && e.pointerId !== activePointer.current) return;
@@ -521,7 +633,7 @@ export default function CarWash() {
       if (moves.current % 6 === 0) audioManager.playPop(moves.current);
     }
     lastPt.current = { x: p.cx, y: p.cy };
-    if (moves.current % 8 === 0) progress();
+    if (moves.current % 8 === 0) progress(e.timeStamp);
   };
 
   /** A little squash and wobble each time the car gets another quarter cleaner */
@@ -561,7 +673,7 @@ export default function CarWash() {
     shined.current = true;
     setCheer(true);
     celebrate("⭐");
-    const n = count + 1;
+    const n = count;
     // A star round plays the jingle with its celebration
     if (n % STAR_EVERY !== 0) audioManager.play("reward");
     audioManager.speak(`Sparkly clean! Beep beep! Thank you!`);
@@ -570,19 +682,35 @@ export default function CarWash() {
     const leave = () => {
       if (!leaveFn.current) return;
       leaveFn.current = null;
+      clearTimers();
       setPhase("leave");
       setDriving(true);
       audioManager.playSfx("whoosh", 0.6);
-      later(() => setCount(n), reduced ? 300 : 1400);
+      later(() => {
+        setVisits(lineUp(car));
+        setPhase("pick");
+      }, reduced ? 300 : 1400);
     };
     leaveFn.current = leave;
     later(leave, 8000);
   };
 
-  const progress = () => {
+  const findFriend = (at: number) => {
+    if (foundAt.current !== null) return;
+    foundAt.current = at;
+    setFound(true);
+    audioManager.playPop(1);
+    audioManager.playAnimal(visit.friend.sound, `${visit.friend.label}. ${visit.friend.phrase}`);
+  };
+
+  /** `at` is the time of the rub that caused the check */
+  const progress = (at: number) => {
     const ph = phaseRef.current;
     if (ph === "scrub") {
-      const f = cleared(start.current.mud, measure(mud.current!));
+      const alpha = measure(mud.current!);
+      const f = cleared(start.current.mud, alpha);
+      // The step can finish with a little mud left, so a friend never stays stuck in it
+      if (f >= STEP_DONE || uncovered(alpha, LOW_W, LOW_H, visit.spot, HIDE_R) >= FOUND_AT) findFriend(at);
       setClean(f / STEP_DONE);
       audioManager.playNote(Math.min(9, Math.floor(f * 10)));
       cheerTier(f);
@@ -594,7 +722,10 @@ export default function CarWash() {
       setClean(0);
       celebrate("🫧");
       audioManager.play("success");
-      audioManager.speak(STEPS[1].say);
+      // Let a friend found a moment ago finish its line first
+      const wait = FRIEND_LINE_MS - (at - (foundAt.current ?? 0));
+      if (wait > 0) later(() => phaseRef.current === "rinse" && audioManager.speak(STEPS[1].say), wait);
+      else audioManager.speak(STEPS[1].say);
     } else if (ph === "rinse") {
       const f = cleared(start.current.foam, measure(foam.current!));
       setClean(f / STEP_DONE);
@@ -612,6 +743,25 @@ export default function CarWash() {
     }
   };
 
+  const pick = (v: Visit) => {
+    if (phaseRef.current !== "pick") return;
+    phaseRef.current = "arrive";
+    audioManager.playSfx("horn", 0.5);
+    setVisit(v);
+    setPhase("arrive");
+    setDriving(true);
+    setClean(0);
+    setFound(false);
+    setSparkles([]);
+    setCheer(false);
+    setNudge(false);
+    setHeld(false);
+    setPointer(null);
+    setBurst(null);
+    setFx([]);
+    setCount((n) => n + 1);
+  };
+
   const tool = phase === "rinse" ? STEPS[1].tool : STEPS[0].tool;
   const mood: Mood = working && held ? "giggle" : phase === "arrive" || phase === "scrub" ? "muddy" : "happy";
 
@@ -619,7 +769,7 @@ export default function CarWash() {
   let carMove: TargetAndTransition = { x: "0%" };
   let carTween: Transition = { duration: 1, ease: [0.22, 1, 0.36, 1] };
   if (reduced) carTween = { duration: 0 };
-  else if (cheer) {
+  else if (cheer && phase !== "leave") {
     carMove = { x: "0%", y: [0, 0, -26, 0, 0], scaleY: [1, 0.86, 1.1, 0.94, 1], scaleX: [1, 1.08, 0.94, 1.05, 1] };
     carTween = { duration: 0.7, times: [0, 0.2, 0.5, 0.8, 1], repeat: 2, repeatDelay: 0.15, ease: "easeOut" };
   } else if (phase === "leave") {
@@ -676,6 +826,9 @@ export default function CarWash() {
             />
           ))}
         <div className="absolute inset-x-0 bottom-0 h-10 bg-slate-300 dark:bg-slate-600" aria-hidden />
+        {phase === "pick" ? (
+          <CarPicker visits={visits} reduced={reduced} onPick={pick} />
+        ) : (
         <motion.div
           key={count}
           ref={box}
@@ -699,7 +852,7 @@ export default function CarWash() {
             activePointer.current = null;
             rubbing.current = false;
             setHeld(false);
-            if (working) progress();
+            if (working) progress(e.timeStamp);
           }}
           onPointerCancel={(e) => {
             if (e.pointerId !== activePointer.current) return;
@@ -723,6 +876,7 @@ export default function CarWash() {
             <canvas ref={mud} className="pointer-events-none absolute inset-0 h-full w-full" />
             <canvas ref={foam} className="pointer-events-none absolute inset-0 h-full w-full" />
             <canvas ref={spray} className="pointer-events-none absolute inset-0 h-full w-full" />
+            {(phase === "scrub" || found) && <HiddenFriend visit={visit} found={found} reduced={reduced} />}
             <CarFace car={car} mood={mood} look={pointer && { x: pointer.cx, y: pointer.cy }} glint={phase === "shine"} reduced={reduced} />
             </motion.div>
           </motion.div>
@@ -835,6 +989,7 @@ export default function CarWash() {
             </motion.span>
           )}
         </motion.div>
+        )}
         {burst &&
           BURST.map(({ a, d }, i) => (
             <motion.span
@@ -849,7 +1004,7 @@ export default function CarWash() {
             </motion.span>
           ))}
       </div>
-      <div className="flex items-center gap-3" aria-live="polite">
+      <div className={`flex items-center gap-3 ${phase === "pick" ? "invisible" : ""}`} aria-live="polite">
         {STEPS.map((s, i) => {
           const done = (phase === "rinse" && i === 0) || phase === "shine" || phase === "leave";
           const now = (phase === "scrub" && i === 0) || (phase === "rinse" && i === 1);

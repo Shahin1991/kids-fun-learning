@@ -56,6 +56,64 @@ export function mudSplats(kind: CarKind, r: () => number = Math.random, n = 26):
   return Array.from({ length: n }, () => ({ x: 40 + r() * 320, y: top + r() * (165 - top), r: 18 + r() * 26 }));
 }
 
+/** How many cars wait to be picked */
+export const CHOICES = 3;
+
+/**
+ * The cars waiting outside: one of each name, so they look and sound different.
+ * The car just washed is always among them, because "again!" is a favourite.
+ */
+export function pickChoices(last: Car | null, r: () => number = Math.random, n = CHOICES): Car[] {
+  const out: Car[] = last ? [last] : [];
+  const pool = [...CARS];
+  while (out.length < n && pool.length) {
+    const [c] = pool.splice(Math.floor(r() * pool.length), 1);
+    if (!out.some((o) => o.name === c.name)) out.push(c);
+  }
+  // Shuffle, so the last car isn't always first
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** Who can hide in the mud: ids from data/animals that have a recorded call. */
+export const FRIENDS = ["frog", "duck", "chick", "cat", "pig"] as const;
+
+/** Where a friend can hide: a box on the body, clear of the face and the wheels. */
+export const HIDE: Record<CarKind, { x: [number, number]; y: [number, number] }> = {
+  hatch: { x: [135, 225], y: [118, 138] },
+  pickup: { x: [135, 225], y: [124, 138] },
+  bus: { x: [80, 250], y: [82, 132] },
+};
+/** Where a found friend sits for the rest of the wash */
+export const PERCH: Record<CarKind, [number, number]> = { hatch: [80, 88], pickup: [100, 88], bus: [120, 32] };
+
+export const HIDE_R = 24;
+/** Share of the mud over a friend that must be gone before it pops out */
+export const FOUND_AT = 0.6;
+
+/** A hiding place, and the mud lump that covers it. */
+export function hideSpot(kind: CarKind, r: () => number = Math.random): Splat {
+  const { x, y } = HIDE[kind];
+  return { x: x[0] + r() * (x[1] - x[0]), y: y[0] + r() * (y[1] - y[0]), r: HIDE_R + 14 };
+}
+
+/** Fraction (0..1) of a hiding place that is free of mud, on a w x h alpha grid of the 400 x 240 car box. */
+export function uncovered(alpha: ArrayLike<number>, w: number, h: number, spot: { x: number; y: number }, radius = HIDE_R): number {
+  let all = 0;
+  let free = 0;
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      if (Math.hypot(((i + 0.5) * 400) / w - spot.x, ((j + 0.5) * 240) / h - spot.y) > radius) continue;
+      all++;
+      if (alpha[j * w + i] < 64) free++;
+    }
+  }
+  return all ? free / all : 0;
+}
+
 /** Fraction (0..1) of the starting layer that has been wiped off. */
 export function cleared(startCount: number, alpha: ArrayLike<number>): number {
   if (!startCount) return 1;
