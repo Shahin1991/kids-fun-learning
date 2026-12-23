@@ -6,7 +6,7 @@ import { useAppReducedMotion } from "@/components/ReducedMotionProvider";
 import { finishActivity } from "@/lib/activity";
 import { audioManager } from "@/lib/audio/AudioManager";
 import { ANIMALS, type TapItem } from "@/data/animals";
-import { BODY, cleared, coveredCount, FACE, FOUND_AT, FRIENDS, HIDE_R, hideSpot, mudSplats, PERCH, pickChoices, SPARKLES, sparkleSpots, STEP_DONE, STEPS, uncovered, WHEELS, type Car, type Splat } from "@/lib/car-wash/wash";
+import { BODY, cleared, coveredCount, FACE, FOUND_AT, FRIENDS, HIDE_R, hideSpot, mudSplats, PERCH, pickChoices, SOAPS, SPARKLES, sparkleSpots, STEP_DONE, STEPS, uncovered, WHEEL_RUB, wheelAt, WHEELS, type Car, type Splat } from "@/lib/car-wash/wash";
 
 const MODULE_ID = "car-wash";
 const STAR_EVERY = 2;
@@ -30,12 +30,14 @@ interface Visit {
   friend: TapItem;
   spot: Splat;
 }
-const lineUp = (last: Car | null): Visit[] =>
-  pickChoices(last).map((car) => {
-    const spot = hideSpot(car.kind);
-    const id = FRIENDS[Math.floor(Math.random() * FRIENDS.length)];
-    return { car, splats: [...mudSplats(car.kind), spot], friend: ANIMALS.find((a) => a.id === id)!, spot };
-  });
+const muddy = (car: Car): Visit => {
+  const spot = hideSpot(car.kind);
+  const id = FRIENDS[Math.floor(Math.random() * FRIENDS.length)];
+  return { car, splats: [...mudSplats(car.kind), spot], friend: ANIMALS.find((a) => a.id === id)!, spot };
+};
+const lineUp = (last: Car | null): Visit[] => pickChoices(last).map(muddy);
+/** With nothing pressed at the end, the car says goodbye by itself after this long */
+const LEAVE_MS = 12000;
 /** A found friend's call and line get this long before the next instruction */
 const FRIEND_LINE_MS = 2600;
 /** The big machine: brushes sweep the car, then the dryer blows. Both start with one pull of the lever. */
@@ -97,15 +99,20 @@ function CarBody({ car }: { car: Car }) {
   );
 }
 
-function Wheels({ car, spinning, fast, reduced }: { car: Car; spinning: boolean; fast: boolean; reduced: boolean }) {
+const NO_TURNS = [0, 0];
+/** Mud caked on a wheel, around its centre */
+const WHEEL_MUD = [[-14, -14, 11], [13, -11, 12], [15, 13, 10], [-10, 16, 12], [0, 0, 9]];
+
+/** `turns` counts how often each wheel has been flicked round; `dirt` (0..1) is the mud left on it. */
+function Wheels({ car, spinning, fast, reduced, turns = NO_TURNS, dirt = NO_TURNS }: { car: Car; spinning: boolean; fast: boolean; reduced: boolean; turns?: number[]; dirt?: number[] }) {
   return (
     <svg viewBox="0 0 400 240" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
-      {WHEELS[car.kind].map(([x, y]) => (
+      {WHEELS[car.kind].map(([x, y], w) => (
         <motion.g
           key={x}
           style={{ transformBox: "fill-box", transformOrigin: "50% 50%" }}
           initial={{ rotate: 0 }}
-          animate={spinning && !reduced ? { rotate: [0, 360] } : { rotate: 360 }}
+          animate={spinning && !reduced ? { rotate: [0, 360] } : { rotate: 360 * (1 + turns[w]) }}
           // Stopping rolls on to a full turn and slows down, rather than snapping back
           transition={spinning && !reduced ? { repeat: Infinity, duration: fast ? 0.3 : 0.45, ease: "linear" } : { duration: reduced ? 0 : 0.5, ease: "easeOut" }}
         >
@@ -113,6 +120,7 @@ function Wheels({ car, spinning, fast, reduced }: { car: Car; spinning: boolean;
           <circle cx={x} cy={y} r={14} fill="#c9ccd3" />
           <rect x={x - 3} y={y - 14} width={6} height={28} fill="#8d909a" />
           <rect x={x - 14} y={y - 3} width={28} height={6} fill="#8d909a" />
+          {dirt[w] > 0 && WHEEL_MUD.map(([dx, dy, mr], i) => <circle key={i} cx={x + dx} cy={y + dy} r={mr} fill={i % 2 ? "#9a6c40" : "#7a5230"} opacity={Math.min(1, dirt[w] * 1.6)} />)}
         </motion.g>
       ))}
     </svg>
@@ -223,7 +231,7 @@ function CarPicker({ visits, reduced, onPick }: { visits: Visit[]; reduced: bool
               </g>
             </svg>
             <CarFace car={v.car} mood="muddy" look={null} glint={false} reduced={reduced} />
-            <Wheels car={v.car} spinning={false} fast={false} reduced />
+            <Wheels car={v.car} spinning={false} fast={false} reduced dirt={[1, 1]} />
           </motion.span>
         </motion.button>
       ))}
@@ -256,6 +264,19 @@ function Brushes({ reduced }: { reduced: boolean }) {
             <circle cx={9} r={4} fill={INK} />
           </motion.g>
         </motion.g>
+      ))}
+    </svg>
+  );
+}
+
+/** Mud flying up out of the puddle, in fixed arcs. */
+const FLYING = Array.from({ length: 16 }, (_, i) => ({ dx: (i - 7.5) * 26, up: 110 + ((i * 53) % 90), r: 7 + ((i * 5) % 10) }));
+function MudSplash() {
+  return (
+    <svg viewBox="0 0 400 240" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden>
+      <motion.ellipse cx={200} cy={208} rx={190} ry={16} fill="#7a5230" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.8, delay: 0.7 }} />
+      {FLYING.map(({ dx, up, r }, i) => (
+        <motion.circle key={i} cx={200 + dx * 0.5} cy={200} r={r} fill={i % 3 ? "#7a5230" : "#9a6c40"} initial={{ x: 0, y: 0 }} animate={{ x: dx * 0.9, y: [0, -up, 30], opacity: [1, 1, 0] }} transition={{ duration: 1, times: [0, 0.4, 1], ease: "easeOut" }} />
       ))}
     </svg>
   );
@@ -347,16 +368,17 @@ interface Bubble {
   x: number;
   y: number;
   r: number;
+  fill: string;
 }
-const newBubbles = (x: number, y: number): Bubble[] =>
+const newBubbles = (x: number, y: number, colors: readonly string[]): Bubble[] =>
   Array.from({ length: 3 }, () => {
     const a = Math.random() * Math.PI * 2;
     const d = Math.random() * 26;
-    return { x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, r: 6 + Math.random() * 10 };
+    return { x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, r: 6 + Math.random() * 10, fill: colors[Math.floor(Math.random() * colors.length)] };
   });
 
 function drawBubble(g: CanvasRenderingContext2D, b: Bubble, r: number) {
-  g.fillStyle = "rgba(255,255,255,0.92)";
+  g.fillStyle = b.fill;
   g.strokeStyle = "rgba(160,200,255,0.9)";
   g.lineWidth = 1.5;
   g.beginPath();
@@ -389,10 +411,10 @@ function wipe(g: CanvasRenderingContext2D, from: { x: number; y: number }, to: {
   g.stroke();
 }
 
-/** A falling water drop or a rising soap bubble, in pixels within the car box. */
+/** A falling water drop, a rising soap bubble or a fleck of mud off a wheel, in pixels within the car box. */
 interface Fx {
   id: number;
-  kind: "drop" | "bubble";
+  kind: "drop" | "bubble" | "mud";
   x: number;
   y: number;
   /** Sideways drift */
@@ -406,7 +428,7 @@ const newFx = (id: number, kind: Fx["kind"], x: number, y: number): Fx => ({
   x: x + (Math.random() - 0.5) * 40,
   y,
   dx: (Math.random() - 0.5) * 50,
-  size: kind === "bubble" ? 10 + Math.random() * 16 : 1,
+  size: kind === "drop" ? 1 : kind === "mud" ? 8 + Math.random() * 10 : 10 + Math.random() * 16,
 });
 
 const BURST = Array.from({ length: 12 }, (_, i) => ({ a: (i / 12) * Math.PI * 2 + 0.2, d: 150 + (i % 3) * 40 }));
@@ -429,6 +451,14 @@ export default function CarWash() {
   const car = visit.car;
   const [found, setFound] = useState(false);
   const foundAt = useRef<number | null>(null);
+  const [soap, setSoap] = useState(0);
+  const soapRef = useRef(0);
+  /** Wheels: mud left on each, and how often each has been spun round by a finger */
+  const [dirt, setDirt] = useState([1, 1]);
+  const [turns, setTurns] = useState(NO_TURNS);
+  const wheelRub = useRef([0, 0]);
+  /** This round began with a jump in the puddle, not by driving in */
+  const [splashed, setSplashed] = useState(false);
   const [phase, setPhase] = useState<Phase>("pick");
   const [driving, setDriving] = useState(true);
   const [held, setHeld] = useState(false);
@@ -639,6 +669,7 @@ export default function CarWash() {
     g.restore();
     start.current.mud = coveredCount(measure(m));
     foundAt.current = null;
+    wheelRub.current = [0, 0];
     rubbing.current = false;
     activePointer.current = null;
     pointerRef.current = null;
@@ -651,6 +682,7 @@ export default function CarWash() {
     later(() => setDriving(false), reduced ? 0 : DRIVE_MS);
     later(
       () => {
+        phaseRef.current = "scrub";
         setPhase("scrub");
         audioManager.speak(`Oh no, a muddy ${car.name}! ${STEPS[0].say}`);
       },
@@ -668,6 +700,20 @@ export default function CarWash() {
     if (reduced) return;
     const id = ++fxId.current;
     setFx((all) => [...all.slice(-24), newFx(id, kind, x, y)]);
+  };
+
+  /** A wheel spins under the finger and flings its mud off */
+  const rubWheel = (w: number, dist: number, x: number, y: number) => {
+    const was = wheelRub.current[w];
+    const now = was + dist;
+    wheelRub.current[w] = now;
+    if (was < WHEEL_RUB) {
+      setDirt((all) => all.map((d, i) => (i === w ? Math.max(0, 1 - now / WHEEL_RUB) : d)));
+      spawn("mud", x, y);
+      if (now >= WHEEL_RUB) audioManager.playBell(784);
+    }
+    // One turn for every so much rubbing, for as long as they like
+    if (Math.floor(now / 45) > Math.floor(was / 45)) setTurns((all) => all.map((t, i) => (i === w ? t + 1 : t)));
   };
 
   const rub = (e: React.PointerEvent) => {
@@ -690,10 +736,12 @@ export default function CarWash() {
       g.scale(k, k);
       wipe(g, from, { x: p.cx, y: p.cy }, 60);
       g.restore();
+      const w = wheelAt(car.kind, p.cx, p.cy);
+      if (w >= 0 && dist > 0) rubWheel(w, dist, p.x, p.y);
       // Soap bubbles swell up where the sponge goes (all at once when motion is reduced)
       const steps = Math.max(1, Math.round(dist / 22));
       const made: Bubble[] = [];
-      for (let i = 1; i <= steps; i++) made.push(...newBubbles(from.x + ((p.cx - from.x) * i) / steps, from.y + ((p.cy - from.y) * i) / steps));
+      for (let i = 1; i <= steps; i++) made.push(...newBubbles(from.x + ((p.cx - from.x) * i) / steps, from.y + ((p.cy - from.y) * i) / steps, SOAPS[soapRef.current].colors));
       if (reduced) {
         const fg = foam.current!.getContext("2d")!;
         fg.save();
@@ -815,7 +863,7 @@ export default function CarWash() {
       }, reduced ? 300 : 1400);
     };
     leaveFn.current = leave;
-    later(leave, 8000);
+    later(leave, LEAVE_MS);
   };
 
   const findFriend = (at: number) => {
@@ -842,6 +890,9 @@ export default function CarWash() {
       start.current.foam = coveredCount(measure(foam.current!));
       phaseRef.current = "rinse";
       setPhase("rinse");
+      // Wheels that were missed give themselves a spin and come clean too
+      setTurns((all) => all.map((t, i) => (wheelRub.current[i] < WHEEL_RUB ? t + 2 : t)));
+      setDirt(NO_TURNS);
       setClean(0);
       celebrate("🫧");
       audioManager.play("success");
@@ -862,13 +913,35 @@ export default function CarWash() {
     }
   };
 
+  const pickSoap = (i: number) => {
+    soapRef.current = i;
+    setSoap(i);
+    audioManager.playPop(i);
+  };
+
   const pick = (v: Visit) => {
     if (phaseRef.current !== "pick") return;
-    phaseRef.current = "arrive";
     audioManager.playSfx("horn", 0.5);
+    startRound(v, false);
+  };
+
+  /** "Oh no, dirty again!": the clean car jumps in the puddle and the wash starts over */
+  const jumpInPuddle = () => {
+    if (!leaveFn.current) return;
+    leaveFn.current = null;
+    audioManager.playSfx("plunk");
+    audioManager.playPop(0);
+    startRound(muddy(car), true);
+  };
+
+  const startRound = (v: Visit, splash: boolean) => {
+    phaseRef.current = "arrive";
     setVisit(v);
+    setSplashed(splash);
+    setDirt([1, 1]);
+    setTurns(NO_TURNS);
     setPhase("arrive");
-    setDriving(true);
+    setDriving(!splash);
     setClean(0);
     setFound(false);
     setSparkles([]);
@@ -882,12 +955,17 @@ export default function CarWash() {
   };
 
   const tool = phase === "rinse" ? STEPS[1].tool : STEPS[0].tool;
-  const mood: Mood = (working && held) || phase === "brush" ? "giggle" : phase === "arrive" || phase === "scrub" ? "muddy" : "happy";
+  const mood: Mood = (working && held) || phase === "brush" || (phase === "arrive" && splashed) ? "giggle" : phase === "arrive" || phase === "scrub" ? "muddy" : "happy";
 
   // The whole car: drive in, hop for joy, then wind up and zoom off
   let carMove: TargetAndTransition = { x: "0%" };
   let carTween: Transition = { duration: 1, ease: [0.22, 1, 0.36, 1] };
   if (reduced) carTween = { duration: 0 };
+  else if (phase === "arrive" && splashed) {
+    // Up out of the puddle, and down with a wobble
+    carMove = { x: "0%", y: [0, -46, 0, -10, 0], rotate: [0, -5, 3, -1, 0], scaleY: [0.86, 1.06, 0.9, 1.02, 1] };
+    carTween = { duration: 1, times: [0, 0.35, 0.65, 0.82, 1], ease: "easeOut" };
+  }
   else if (cheer && phase !== "leave") {
     carMove = { x: "0%", y: [0, 0, -26, 0, 0], scaleY: [1, 0.86, 1.1, 0.94, 1], scaleX: [1, 1.08, 0.94, 1.05, 1] };
     carTween = { duration: 0.7, times: [0, 0.2, 0.5, 0.8, 1], repeat: 2, repeatDelay: 0.15, ease: "easeOut" };
@@ -953,7 +1031,7 @@ export default function CarWash() {
           ref={box}
           className="absolute aspect-[400/240] touch-none select-none"
           style={{ transformOrigin: "50% 85%", width: CAR_W, bottom: CAR_GAP, left: `calc((100cqw - ${CAR_W}) / 2)` }}
-          initial={reduced ? false : { x: "-120%" }}
+          initial={reduced || splashed ? false : { x: "-120%" }}
           animate={carMove}
           transition={carTween}
           onPointerDown={(e) => {
@@ -999,7 +1077,7 @@ export default function CarWash() {
             <CarFace car={car} mood={mood} look={pointer && { x: pointer.cx, y: pointer.cy }} glint={phase === "shine"} reduced={reduced} />
             </motion.div>
           </motion.div>
-          <Wheels car={car} spinning={driving} fast={phase === "leave"} reduced={reduced} />
+          <Wheels car={car} spinning={driving} fast={phase === "leave"} reduced={reduced} turns={turns} dirt={dirt} />
           {driving &&
             !reduced &&
             [0, 1, 2].map((i) => (
@@ -1056,6 +1134,7 @@ export default function CarWash() {
                 {sp.got && reduced ? "" : "✨"}
               </motion.button>
             ))}
+          {phase === "arrive" && splashed && !reduced && <MudSplash />}
           {phase === "brush" && !drying && <Brushes reduced={reduced} />}
           {phase === "brush" && drying && !reduced && <Wind />}
           <AnimatePresence>
@@ -1074,6 +1153,17 @@ export default function CarWash() {
                 >
                   💧
                 </motion.span>
+              ) : d.kind === "mud" ? (
+                <motion.span
+                  key={d.id}
+                  className="pointer-events-none absolute rounded-full bg-[#7a5230]"
+                  style={{ left: d.x, top: d.y, width: d.size, height: d.size }}
+                  initial={{ x: 0, y: 0, opacity: 1 }}
+                  animate={{ x: d.dx * 3, y: [0, -50, 40], opacity: [1, 1, 0] }}
+                  transition={{ duration: 0.7, ease: "easeOut" }}
+                  onAnimationComplete={() => setFx((all) => all.filter((x) => x.id !== d.id))}
+                  aria-hidden
+                />
               ) : (
                 <motion.span
                   key={d.id}
@@ -1129,13 +1219,32 @@ export default function CarWash() {
       <div className="flex h-28 shrink-0 items-center justify-center short:h-full short:w-32">
       {phase === "lever" || phase === "brush" ? (
         <Lever pulled={phase === "brush"} nudge={nudge} reduced={reduced} onPull={pullLever} />
+      ) : phase === "scrub" ? (
+        <div className="flex items-center gap-3 short:flex-col short:gap-2" role="group" aria-label="Soaps">
+          {SOAPS.map((sp, i) => (
+            <button
+              key={sp.id}
+              type="button"
+              aria-label={sp.label}
+              aria-pressed={soap === i}
+              className="touch-none rounded-full"
+              onPointerDown={() => pickSoap(i)}
+              onClick={(e) => e.detail === 0 && pickSoap(i)}
+            >
+              <StepBadge state={soap === i ? "now" : "choice"} fill={clean} reduced={reduced}>
+                <SoapBottle id={sp.id} colors={sp.colors} />
+              </StepBadge>
+            </button>
+          ))}
+        </div>
       ) : phase === "shine" && cheer ? (
+        <div className="flex items-center gap-3 short:flex-col">
               <motion.button
           type="button"
           initial={reduced ? false : { scale: 0 }}
           animate={reduced ? { scale: 1 } : { scale: [1, 1.1, 1] }}
           transition={reduced ? { type: "spring", stiffness: 500, damping: 14 } : { repeat: Infinity, duration: 1.2, ease: "easeInOut" }}
-          className="min-h-touch rounded-full bg-kid-orange px-8 py-3 text-3xl font-extrabold text-white shadow-lg short:px-2 short:text-xl active:scale-95"
+          className="min-h-touch rounded-full bg-kid-orange px-5 py-3 text-2xl sm:px-8 sm:text-3xl font-extrabold text-white shadow-lg short:px-2 short:text-xl active:scale-95"
           onClick={() => {
             audioManager.playSfx("horn");
             leaveFn.current?.();
@@ -1143,11 +1252,29 @@ export default function CarWash() {
         >
           📯 Beep beep!
         </motion.button>
+        <motion.button
+          type="button"
+          aria-label="Splash in the puddle"
+          initial={reduced ? false : { scale: 0 }}
+          animate={reduced ? { scale: 1 } : { scale: [1, 1.1, 1] }}
+          transition={reduced ? { duration: 0 } : { repeat: Infinity, duration: 1.2, delay: 0.6, ease: "easeInOut" }}
+          className="h-20 w-28 rounded-3xl bg-kid-green shadow-lg active:scale-95"
+          onClick={jumpInPuddle}
+        >
+          <svg viewBox="0 0 112 80" className="h-full w-full" aria-hidden>
+            <path d="M14 56 Q12 42 32 42 Q42 32 60 38 Q84 32 88 44 Q104 46 98 58 Q92 70 58 68 Q20 70 14 56 Z" fill="#7a5230" stroke={INK} strokeWidth={3} />
+            <ellipse cx={46} cy={51} rx={16} ry={4} fill="#9a6c40" />
+            <circle cx={36} cy={24} r={6} fill="#7a5230" />
+            <circle cx={56} cy={14} r={8} fill="#7a5230" />
+            <circle cx={78} cy={24} r={5} fill="#7a5230" />
+          </svg>
+        </motion.button>
+        </div>
       ) : (
       <div className={`flex items-center gap-3 short:flex-col short:gap-2 ${phase === "pick" ? "invisible" : ""}`} aria-live="polite">
         {STEPS.map((s, i) => {
           const done = (phase === "rinse" && i === 0) || phase === "shine" || phase === "leave";
-          const now = (phase === "scrub" && i === 0) || (phase === "rinse" && i === 1);
+          const now = phase === "rinse" && i === 1;
           return (
             <StepBadge key={s.id} label={`${s.id}${done ? " done" : ""}`} state={now ? "now" : done ? "done" : "todo"} fill={now ? clean : 0} reduced={reduced}>
               {done ? "✓" : s.tool}
@@ -1164,11 +1291,33 @@ export default function CarWash() {
   );
 }
 
+/** A soap bottle in its own colours. */
+function SoapBottle({ id, colors }: { id: string; colors: readonly string[] }) {
+  const fill = id === "rainbow" ? RAINBOW : id === "pink" ? ["#ff6fa5"] : ["#4dabf7"];
+  return (
+    <svg viewBox="0 0 60 60" className="h-14 w-14" aria-hidden>
+      <rect x={25} y={4} width={10} height={10} rx={2} fill={INK} />
+      <path d="M22 5 H38 V9 H22 Z" fill={INK} />
+      <clipPath id={`soap-${id}`}>
+        <rect x={14} y={14} width={32} height={42} rx={9} />
+      </clipPath>
+      <g clipPath={`url(#soap-${id})`}>
+        {fill.map((c, i) => (
+          <rect key={c} x={14} y={14 + (i * 42) / fill.length} width={32} height={42 / fill.length + 1} fill={c} />
+        ))}
+      </g>
+      <rect x={14} y={14} width={32} height={42} rx={9} fill="none" stroke={INK} strokeWidth={3} />
+      <circle cx={26} cy={38} r={6} fill={colors[0]} />
+      <circle cx={35} cy={31} r={4} fill="#fff" />
+    </svg>
+  );
+}
+
 /** A step bubble: breathes while it's the current step, fills a ring as the car gets clean, and pops when done. */
-function StepBadge({ state, fill, label, reduced, children }: { state: "todo" | "now" | "done"; fill: number; label: string; reduced: boolean; children: React.ReactNode }) {
+function StepBadge({ state, fill, label, reduced, children }: { state: "todo" | "now" | "done" | "choice"; fill: number; label?: string; reduced: boolean; children: React.ReactNode }) {
   return (
     <motion.span
-      className={`relative flex h-20 w-20 items-center justify-center rounded-full text-4xl shadow ${state === "now" ? "bg-kid-yellow" : state === "done" ? "bg-kid-green" : "bg-surface opacity-60"}`}
+      className={`relative flex h-20 w-20 items-center justify-center rounded-full text-4xl shadow ${state === "now" ? "bg-kid-yellow" : state === "done" ? "bg-kid-green" : state === "choice" ? "bg-surface" : "bg-surface opacity-60"}`}
       animate={reduced ? undefined : state === "now" ? { scale: [1, 1.08, 1] } : { scale: 1 }}
       transition={state === "now" ? { repeat: Infinity, duration: 1.4, ease: "easeInOut" } : { duration: 0.2 }}
       aria-label={label}

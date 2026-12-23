@@ -2,7 +2,7 @@
 
 This builds on `CAR_WASH_AND_POLLY_RESEARCH.md` (effects, sounds) and `CAR_WASH_UX_RESEARCH.md` (touch, hints, exit), most of which is now built. Those notes asked "how do we polish the wash?". This one asks "why would a child ask to play it again?".
 
-**Status:** stage 0 (both bugs), the car picker and hidden friends (stage 2), the full-screen bay (stage 1) and the lever, brushes and dryer (stage 3) are now built. Section 1 describes the game before that.
+**Status:** stage 0 (both bugs), the car picker and hidden friends (stage 2), the full-screen bay (stage 1) the lever, brushes and dryer (stage 3), and the soaps, wheels and puddle are now built. Section 1 describes the game before that.
 
 Labels: **Measured** = I ran the current build. **Source** = I read the linked page or abstract. **Judgement** = my design opinion, to be tested with children.
 

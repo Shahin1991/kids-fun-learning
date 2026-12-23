@@ -172,7 +172,8 @@ Full plan: `docs/CAR_WASH_REDESIGN_RESEARCH.md`. Built from it: stage 0 (the fre
 drive-off), a pick-a-car screen, an animal hiding in each car's mud, a bay that fills the screen, and a big
 lever that starts the brushes and the dryer.
 
-- [ ] Wash the wheels; change tools only when the finger lifts; a choice of soaps; a puddle on the way out.
+- [x] Wheels that scrub clean and spin, a choice of soaps, and a puddle that makes the car muddy again.
+- [ ] Change tools only when the finger lifts.
 
 Built: tap-the-sparkles shine step, squash as the car gets cleaner, idle prompt, swelling foam,
 water spray, scrub/hiss/horn sounds, a rainbow, a horn button, and a fire truck and police car.

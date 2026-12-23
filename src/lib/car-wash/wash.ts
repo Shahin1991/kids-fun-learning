@@ -114,6 +114,19 @@ export function uncovered(alpha: ArrayLike<number>, w: number, h: number, spot: 
   return all ? free / all : 0;
 }
 
+/** Soaps to swap at any time while scrubbing. Bubbles take their colours in turn. */
+export const SOAPS = [
+  { id: "blue", label: "Blue soap", colors: ["#ffffff", "#cdeaff", "#a9dbff"] },
+  { id: "pink", label: "Pink soap", colors: ["#ffd9e8", "#ffb3d1", "#ffeaf3"] },
+  { id: "rainbow", label: "Rainbow soap", colors: ["#ffb3b3", "#ffd6a5", "#fff3a3", "#b9f0c0", "#a9dbff", "#d9c2ff"] },
+] as const;
+
+/** Rubbing this far (car units) on a wheel gets it clean */
+export const WHEEL_RUB = 110;
+
+/** Which wheel a point is on, with a little room for small fingers, or -1. */
+export const wheelAt = (kind: CarKind, x: number, y: number) => WHEELS[kind].findIndex(([wx, wy]) => Math.hypot(x - wx, y - wy) <= 38);
+
 /** Fraction (0..1) of the starting layer that has been wiped off. */
 export function cleared(startCount: number, alpha: ArrayLike<number>): number {
   if (!startCount) return 1;

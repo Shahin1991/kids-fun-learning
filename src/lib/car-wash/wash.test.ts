@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rng } from "@/lib/cake-bakery/recipe";
 import { ANIMALS } from "@/data/animals";
-import { BODY, CARS, cleared, coveredCount, FACE, FRIENDS, HIDE_R, hideSpot, mudSplats, pickChoices, SPARKLES, sparkleSpots, uncovered, WHEELS } from "./wash";
+import { BODY, CARS, cleared, coveredCount, FACE, FRIENDS, HIDE_R, hideSpot, mudSplats, pickChoices, SPARKLES, sparkleSpots, uncovered, wheelAt, WHEELS } from "./wash";
 
 describe("car wash", () => {
   it("has a body outline and two wheels for every kind of car", () => {
@@ -77,5 +77,12 @@ describe("car wash", () => {
     for (let j = 0; j < 48; j++) for (let i = 0; i < 40; i++) alpha[j * 80 + i] = 0;
     expect(uncovered(alpha, 80, 48, spot)).toBeCloseTo(0.5, 1);
     expect(uncovered(new Uint8Array(80 * 48), 80, 48, spot)).toBe(1);
+  });
+
+  it("finds the wheel under a finger", () => {
+    expect(wheelAt("hatch", 96, 172)).toBe(0);
+    expect(wheelAt("hatch", 306 + 34, 172)).toBe(1);
+    expect(wheelAt("hatch", 200, 172)).toBe(-1);
+    expect(wheelAt("bus", 86, 100)).toBe(-1);
   });
 });
