@@ -1,4 +1,5 @@
 import type { SceneDef } from "@/components/art/Scene";
+import { ABC_PHOTOS, type PhotoDef } from "./abc-photos";
 import { ALPHABET } from "./alphabet";
 import { ANIMALS } from "./animals";
 import { COLORS } from "./colors";
@@ -20,6 +21,8 @@ export interface BookPage {
   /** Show the emoji this many times (counting pages) */
   count?: number;
   art?: string;
+  /** A real photo that plays when tapped; the emoji is only a fallback if it fails to load */
+  photo?: PhotoDef;
   swatch?: string;
   shapePath?: string;
   /** A drawn illustration (from components/art) shown instead of the emoji */
@@ -71,6 +74,7 @@ export const BOOKS: BookDef[] = [
         fg: ACCENTS[i % ACCENTS.length],
         big: `${a.letter}${a.letter.toLowerCase()}`,
         emoji: a.emoji,
+        photo: ABC_PHOTOS[a.letter],
         caption: `${a.letter} is for ${a.word}`,
         say: `${a.letter} is for ${a.word}!`,
       })),

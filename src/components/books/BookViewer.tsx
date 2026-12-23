@@ -8,6 +8,7 @@ import { ItemArt } from "@/components/ItemArt";
 import type { BookDef, BookPage } from "@/data/books";
 import { audioManager } from "@/lib/audio/AudioManager";
 import { finishActivity } from "@/lib/activity";
+import { PhotoToy } from "./PhotoToy";
 
 export interface BookFrom {
   /** Offset of the shelf spine from the centre of the screen, and its size relative to the open book */
@@ -30,14 +31,17 @@ function StoryFace({ page, n, total }: { page: BookPage; n: number; total: numbe
   );
 }
 
-function PageFace({ page, n, total }: { page: BookPage; n: number; total: number }) {
+/** `near` pages are the ones about to be seen; photos further away wait, so a book does not load them all at once. */
+function PageFace({ page, n, total, active, near, taps, onPhoto }: { page: BookPage; n: number; total: number; active: boolean; near: boolean; taps: number; onPhoto: () => void }) {
   const count = page.count ?? 1;
   if (page.scene) return <StoryFace page={page} n={n} total={total} />;
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-between px-4 pb-3 pt-5 text-ink" style={{ background: `linear-gradient(100deg, rgba(0,0,0,0.10) 0, rgba(0,0,0,0) 7%), ${page.bg}` }}>
-      <p className="font-extrabold leading-none" style={{ color: page.fg, fontSize: "clamp(2.8rem, 15vw, 6rem)" }}>{page.big ?? " "}</p>
+      <p className="font-extrabold leading-none" style={{ color: page.fg, fontSize: page.photo ? "min(6rem, 15vw, 10dvh)" : "clamp(2.8rem, 15vw, 6rem)" }}>{page.big ?? " "}</p>
       <div className="flex min-h-0 flex-1 items-center justify-center">
-        {page.illo ? (
+        {page.photo ? (
+          near && <PhotoToy photo={page.photo} emoji={page.emoji ?? ""} label={page.caption} active={active} taps={taps} onActivate={onPhoto} />
+        ) : page.illo ? (
           <ItemArt illo={page.illo} emoji={page.emoji ?? ""} label={page.caption} size={150} />
         ) : page.art ? (
           <ItemArt art={page.art} emoji={page.emoji ?? ""} label={page.caption} size={150} />
@@ -55,7 +59,7 @@ function PageFace({ page, n, total }: { page: BookPage; n: number; total: number
           </span>
         )}
       </div>
-      <p className="text-center font-extrabold leading-tight" style={{ color: page.fg, fontSize: "clamp(1.5rem, 7vw, 2.4rem)" }}>{page.caption}</p>
+      <p className="text-center font-extrabold leading-tight" style={{ color: page.fg, fontSize: page.photo ? "min(2.4rem, 7vw, 5dvh)" : "clamp(1.5rem, 7vw, 2.4rem)" }}>{page.caption}</p>
       <p className="mt-1 text-sm font-bold opacity-50">{n} / {total}</p>
     </div>
   );
@@ -122,8 +126,10 @@ export function BookViewer({ book, from, onClose }: { book: BookDef; from: BookF
   const [done, setDone] = useState(false);
   const idxRef = useRef(0);
   const bookRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x0: number; t0: number; leaf: number; dir: 1 | -1 | 0 } | null>(null);
+  const drag = useRef<{ x0: number; t0: number; leaf: number; dir: 1 | -1 | 0; photo: boolean } | null>(null);
   const finished = useRef(false);
+  const bellTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const [photoTap, setPhotoTap] = useState({ page: 0, n: 0 });
   const [shift, setShift] = useState(0);
 
   // Once open, slide the book so the two-page spread sits in the middle (only if the screen is wider than the book).
@@ -191,6 +197,19 @@ export function BookViewer({ book, from, onClose }: { book: BookDef; from: BookF
     return () => window.removeEventListener("keydown", onKey);
   }, [go, onClose]);
 
+  // Taps on a page's photo: it moves, makes its sound and says its line.
+  const playPhoto = () => {
+    const page = book.pages[idxRef.current - 1];
+    if (!page?.photo) return;
+    const { call, bells } = page.photo;
+    setPhotoTap((t) => ({ page: idxRef.current, n: t.page === idxRef.current ? t.n + 1 : 1 }));
+    bellTimers.current.forEach(clearTimeout);
+    bellTimers.current = (bells ?? []).map((hz, i) => setTimeout(() => audioManager.playBell(hz), i * 160));
+    if (!bells && !call) audioManager.playNote(idxRef.current % 10);
+    audioManager.playAnimal(call, page.say);
+  };
+  useEffect(() => () => bellTimers.current.forEach(clearTimeout), []);
+
   const progress = (dx: number, dir: 1 | -1) => {
     const w = bookRef.current?.offsetWidth ?? 300;
     return clamp01((dir === 1 ? -dx : dx) / (w * 0.85));
@@ -198,7 +217,7 @@ export function BookViewer({ book, from, onClose }: { book: BookDef; from: BookF
 
   const down = (e: React.PointerEvent) => {
     bookRef.current?.setPointerCapture(e.pointerId);
-    drag.current = { x0: e.clientX, t0: performance.now(), leaf: -1, dir: 0 };
+    drag.current = { x0: e.clientX, t0: performance.now(), leaf: -1, dir: 0, photo: !!(e.target as Element).closest("[data-photo]") };
   };
   const move = (e: React.PointerEvent) => {
     const d = drag.current;
@@ -222,7 +241,9 @@ export function BookViewer({ book, from, onClose }: { book: BookDef; from: BookF
     const dx = e.clientX - d.x0;
     if (d.dir === 0) {
       // A tap: open the cover, or hear the page again.
+      if (e.type === "pointercancel") return;
       if (idxRef.current === 0) go(1);
+      else if (d.photo) playPhoto();
       else audioManager.speak(book.pages[idxRef.current - 1].say);
       return;
     }
@@ -276,7 +297,7 @@ export function BookViewer({ book, from, onClose }: { book: BookDef; from: BookF
                 rot={rot}
                 prevRot={k > 0 ? rots[k - 1] : ZERO}
                 zIndex={turning === k ? 1000 : k < idx ? k : leaves - k}
-                front={k === 0 ? <CoverFace book={book} hint={idx === 0} /> : <PageFace page={book.pages[k - 1]} n={k} total={total} />}
+                front={k === 0 ? <CoverFace book={book} hint={idx === 0} /> : <PageFace page={book.pages[k - 1]} n={k} total={total} active={k === idx} near={Math.abs(k - idx) <= 2} taps={photoTap.page === k ? photoTap.n : 0} onPhoto={playPhoto} />}
                 back={k === 0 ? <PaperBack>This book belongs to a reader like you 📖</PaperBack> : <PaperBack />}
               />
             ))}

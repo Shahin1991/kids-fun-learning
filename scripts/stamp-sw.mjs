@@ -14,7 +14,7 @@ const pages = files
   .map((u) => u || "/");
 const rsc = files.filter((f) => f.endsWith(".txt")).map(url);
 const statics = files.filter((f) => f.startsWith(join("out", "_next", "static"))).map(url);
-const art = files.filter((f) => f.startsWith(join("out", "art")) && f.endsWith(".svg")).map(url);
+const art = files.filter((f) => f.startsWith(join("out", "art")) && /\.(svg|webp)$/.test(f)).map(url);
 const extras = ["/manifest.webmanifest", "/icon-192", "/icon-512", "/icon-512-maskable", "/favicon.ico"].filter((u) => files.includes(join("out", u.slice(1))));
 
 const list = [...new Set([...pages, ...rsc, ...statics, ...art, ...extras])];
