@@ -144,8 +144,8 @@ export const coveredCount = (alpha: ArrayLike<number>) => {
 
 /** Wash steps in order: scrub the mud off (it turns to foam), rinse the foam, then shine. */
 export const STEPS = [
-  { id: "scrub", say: "Scrub scrub! Rub the mud off with the sponge.", tool: "🧽" },
-  { id: "rinse", say: "Now rinse the bubbles away with the water!", tool: "🚿" },
+  { id: "scrub", say: "Scrub scrub! Rub the mud off with the sponge." },
+  { id: "rinse", say: "Now rinse the bubbles away with the water!" },
 ] as const;
 
 /** How clean a layer must be before the next step. Lowered from 0.86: the last few specks are hard for small hands to find. */

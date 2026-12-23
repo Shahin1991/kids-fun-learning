@@ -174,6 +174,7 @@ lever that starts the brushes and the dryer.
 
 - [x] Wheels that scrub clean and spin, a choice of soaps, and a puddle that makes the car muddy again.
 - [x] Change tools only when the finger lifts (or rests).
+- [x] New look: a street outside, a tiled bay inside, and an octopus who runs the place (`docs/CAR_WASH_VISUAL_DESIGN.md`).
 
 Built: tap-the-sparkles shine step, squash as the car gets cleaner, idle prompt, swelling foam,
 water spray, scrub/hiss/horn sounds, a rainbow, a horn button, and a fire truck and police car.

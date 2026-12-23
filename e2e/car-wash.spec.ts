@@ -6,6 +6,14 @@ test.describe.configure({ timeout: 60_000 });
 const car = (page: Page) => page.getByRole("img", { name: /to wash\. Rub it clean/ });
 const sparkle = (page: Page) => page.getByRole("button", { name: "Tap the sparkle" });
 
+/** The tyres touch down 202/240 of the way down a car's box: that point must be on the road or the floor, not on the sky or the wall. */
+async function standsOnGround(page: Page, box: { y: number; height: number }) {
+  const ground = (await page.locator("[data-ground]").boundingBox())!;
+  const tyres = box.y + (box.height * 202) / 240;
+  expect(tyres).toBeGreaterThan(ground.y + 4);
+  expect(tyres).toBeLessThan(ground.y + ground.height);
+}
+
 /** The soaps are out: it is time to scrub */
 const soaps = (page: Page) => page.getByRole("group", { name: "Soaps" });
 const lever = (page: Page) => page.getByRole("button", { name: "Pull the lever" });
@@ -80,7 +88,7 @@ test("a fast finish does not end the next car's wash", async ({ page }) => {
   await wash(page);
 });
 
-test("the whole car fits, and the bay fills most of the screen", async ({ page }) => {
+test("the whole car fits and stands on the ground, and the bay fills most of the screen", async ({ page }) => {
   for (const [width, height, share] of [[390, 844, 0.6], [844, 390, 0.4], [1024, 768, 0.6], [320, 568, 0.5]]) {
     await page.setViewportSize({ width, height });
     await page.goto("/toddler/car-wash");
@@ -88,12 +96,16 @@ test("the whole car fits, and the bay fills most of the screen", async ({ page }
     await expect(choices).toHaveCount(3);
     for (let i = 0; i < 3; i++) await expect.poll(async () => (await choices.nth(i).boundingBox())!.x).toBeGreaterThanOrEqual(0);
     const boxes = await Promise.all([0, 1, 2].map(async (i) => (await choices.nth(i).boundingBox())!));
-    for (const b of boxes) expect(b.y + b.height).toBeLessThanOrEqual(height);
+    for (const b of boxes) {
+      expect(b.y + b.height).toBeLessThanOrEqual(height);
+      await standsOnGround(page, b);
+    }
     await choices.first().dispatchEvent("click");
     await expect(soaps(page)).toBeVisible();
     const c = (await car(page).boundingBox())!;
     expect(c.y).toBeGreaterThanOrEqual(0);
     expect(c.y + c.height).toBeLessThanOrEqual(height);
+    await standsOnGround(page, c);
     const bay = (await car(page).locator("xpath=..").boundingBox())!;
     expect((bay.width * bay.height) / (width * height)).toBeGreaterThan(share);
   }

@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { skipAgePicker } from "./helpers";
 
 // WCAG 2.x A and AA rules that axe can check automatically. Add routes here as they are cleaned up.
-const PAGES = ["/", "/privacy", "/no-such-page", "/toddler/shapes"];
+const PAGES = ["/", "/privacy", "/no-such-page", "/toddler/shapes", "/toddler/car-wash"];
 
 for (const path of PAGES) {
   test(`no axe violations on ${path}`, async ({ page }) => {

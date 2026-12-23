@@ -1,0 +1,284 @@
+/* The places in Car Wash. Scenery is soft and low in contrast; the cars, tools and buttons are bright and outlined.
+   Both scenes are size containers, so everything is measured from the scene and not the screen. */
+.game {
+  --tile: #dcefe6;
+  --grout: #c8e2d7;
+  --dado: #a9d3c9;
+  --lagoon: #2c6e7f;
+  --lagoon-deep: #1f5363;
+  --floor: #8fb0b8;
+  --floor-far: #7a9faa;
+  --sheen: #b9d3d8;
+  --coral: #ff7a63;
+  --cream: #fff3dc;
+  --butter: #ffd65c;
+  --octo: #8c62d9;
+  --octo-dark: #6b45b5;
+  --octo-light: #c3a6f2;
+  --water: #8fd6e6;
+  --sky-top: #a8def0;
+  --sky-low: #fdf0d2;
+  --hill-far: #bfe0b4;
+  --hill: #9fd09a;
+  --grass: #84bf83;
+  --road: #6f7a8c;
+  --road-line: #f5ecd0;
+  --kerb: #d9d4c7;
+}
+:global(:root[data-theme="dark"]) .game {
+  --tile: #35565f;
+  --grout: #2d4b54;
+  --dado: #2a464f;
+  --lagoon: #1f5363;
+  --lagoon-deep: #143a47;
+  --floor: #4a6670;
+  --floor-far: #3d5862;
+  --sheen: #5d7b85;
+  --cream: #f3e4c6;
+  --water: #3f8ea3;
+  --sky-top: #26345f;
+  --sky-low: #6a5a8c;
+  --hill-far: #48637a;
+  --hill: #3b5a63;
+  --grass: #345548;
+  --road: #434b5c;
+  --road-line: #cfc6a8;
+  --kerb: #7b7a7c;
+}
+
+.scene {
+  container-type: size;
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ---- Inside: the wash bay ---- */
+.bay {
+  /* The car leaves room above for the header and the octopus */
+  --car-w: min(104cqw, calc((100cqh - 7rem) * 1.35));
+  --gap: max(0.25rem, calc((100cqh - 7rem - var(--car-w) * 0.6) * 0.3));
+  /* Where the wall meets the floor: behind the car, well above the bottom of its wheels, so it stands ON the floor */
+  --floor-h: calc(var(--gap) + var(--car-w) * 0.23);
+  position: absolute;
+  inset: 0;
+}
+.wall {
+  position: absolute;
+  inset: 0 0 var(--floor-h) 0;
+  background-color: var(--tile);
+  background-image: linear-gradient(var(--grout) 3px, transparent 3px), linear-gradient(90deg, var(--grout) 3px, transparent 3px);
+  background-size: 3.5rem 3.5rem;
+  background-position: center bottom;
+}
+.dado {
+  position: absolute;
+  inset: auto 0 var(--floor-h) 0;
+  height: calc(var(--car-w) * 0.2);
+  background: var(--dado);
+  border-top: 0.6rem solid var(--coral);
+}
+.floor {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: var(--floor-h);
+  background: linear-gradient(var(--floor-far), var(--floor) 45%);
+  border-top: 0.4rem solid var(--lagoon);
+}
+.floorArt {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: max(100cqw, var(--car-w));
+  height: 100%;
+  transform: translateX(-50%);
+}
+/* The track the wheels roll on, right under the tyres */
+.track {
+  position: absolute;
+  inset: auto 0 calc(var(--gap) + var(--car-w) * 0.055) 0;
+  height: calc(var(--car-w) * 0.075);
+  background: var(--sheen);
+  border-block: 0.25rem solid var(--lagoon);
+  opacity: 0.75;
+}
+.gantry {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 6rem;
+  background: var(--lagoon);
+  border-bottom: 0.5rem solid var(--lagoon-deep);
+}
+.bulbs {
+  position: absolute;
+  inset: 5.1rem 0 auto 0;
+  display: flex;
+  justify-content: space-evenly;
+}
+.bulb {
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 50%;
+  border: 3px solid var(--lagoon-deep);
+  background: var(--cream);
+  transition: background-color 0.3s;
+}
+.tank {
+  position: absolute;
+  top: 7rem;
+  left: 50%;
+  width: min(92cqw, 34rem);
+  height: calc(100cqh - 7rem - var(--gap) - var(--car-w) * 0.4);
+  transform: translateX(-50%);
+}
+.strips {
+  position: absolute;
+  top: 6rem;
+  bottom: calc(var(--floor-h) + var(--car-w) * 0.02);
+  width: 9cqw;
+  display: flex;
+}
+.strip {
+  flex: 1;
+  border-radius: 0 0 0.8rem 0.8rem;
+  transform-origin: 50% 0;
+}
+.window {
+  position: absolute;
+  top: 8rem;
+  width: 15cqw;
+  height: calc(100cqh - 8rem - var(--floor-h) - var(--car-w) * 0.24);
+  display: none;
+}
+@container (orientation: landscape) {
+  .window {
+    display: block;
+  }
+}
+.car {
+  position: absolute;
+  aspect-ratio: 400 / 240;
+  width: var(--car-w);
+  bottom: var(--gap);
+  left: calc((100cqw - var(--car-w)) / 2);
+  transform-origin: 50% 85%;
+}
+
+/* ---- Outside: the street ---- */
+.street {
+  /* Tall screens: three lanes, and nearer cars are bigger. */
+  --w1: min(60cqw, 27cqh);
+  --w2: min(70cqw, 32cqh);
+  --w3: min(80cqw, 37cqh);
+  --road-h: calc(43cqh + var(--w1) * 0.24);
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--sky-top), var(--sky-low) 55%);
+}
+.hills {
+  position: absolute;
+  inset: 0 0 var(--road-h) 0;
+}
+.hills svg {
+  width: 100%;
+  height: 100%;
+}
+.building {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--road-h) - 0.2rem);
+  width: min(96cqw, 46rem);
+  height: calc(100cqh - var(--road-h) - 6rem);
+  transform: translateX(-50%);
+}
+.road {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: var(--road-h);
+  background: var(--road);
+  border-top: 0.8rem solid var(--kerb);
+}
+.lane {
+  position: absolute;
+  inset-inline: 0;
+  height: 0.5rem;
+  background: repeating-linear-gradient(90deg, var(--road-line) 0 2.5rem, transparent 2.5rem 5rem);
+  opacity: 0.75;
+}
+.parked {
+  position: absolute;
+  aspect-ratio: 400 / 240;
+}
+.parked:nth-of-type(1) {
+  width: var(--w1);
+  left: 5cqw;
+  bottom: 43cqh;
+}
+.parked:nth-of-type(2) {
+  width: var(--w2);
+  right: 5cqw;
+  bottom: 23cqh;
+}
+.parked:nth-of-type(3) {
+  width: var(--w3);
+  left: 5cqw;
+  bottom: 1cqh;
+}
+.lane:nth-of-type(1) {
+  bottom: 42.5cqh;
+}
+.lane:nth-of-type(2) {
+  bottom: 22cqh;
+}
+/* Wide screens: one road, three cars in a row */
+@container (orientation: landscape) {
+  .street {
+    --w1: min(31cqw, 62cqh);
+    --w2: var(--w1);
+    --w3: var(--w1);
+    --road-h: calc(9cqh + var(--w1) * 0.26);
+  }
+  .parked:nth-of-type(n) {
+    bottom: 9cqh;
+    right: auto;
+  }
+  .parked:nth-of-type(1) {
+    left: calc(17cqw - var(--w1) / 2);
+  }
+  .parked:nth-of-type(2) {
+    left: calc(50cqw - var(--w1) / 2);
+  }
+  .parked:nth-of-type(3) {
+    left: calc(83cqw - var(--w1) / 2);
+  }
+  .lane:nth-of-type(1) {
+    bottom: 5cqh;
+  }
+  .lane:nth-of-type(2) {
+    display: none;
+  }
+}
+
+/* ---- The counter with the tools on it ---- */
+.counter {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  height: 7.5rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  background: var(--lagoon);
+  border-top: 0.7rem solid var(--butter);
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .counter {
+    height: auto;
+    width: 10.75rem;
+    padding-top: 5.5rem;
+    border-top: 0;
+    border-left: 0.7rem solid var(--butter);
+  }
+}
