@@ -1,10 +1,14 @@
 import { expect, test } from "@playwright/test";
+import clipManifest from "../src/lib/audio/clip-manifest.json" with { type: "json" };
 
 test("the ABC Book shows photos that play on a tap and still turn on a swipe", async ({ page }) => {
   await page.goto("/early-learning/books");
   await page.getByRole("button", { name: "Open ABC Book" }).click();
   const next = page.getByRole("button", { name: "Next page" });
+  // Read by the pre-made voice, not the device's
+  const line = page.waitForResponse((r) => r.url().endsWith(`/voice/90/${clipManifest.clips["A is for Apple!"]}.mp3`) && r.ok());
   await next.click();
+  await line;
   const apple = page.getByRole("button", { name: "A is for Apple. Tap to play" });
   await expect(apple).toBeVisible();
   await expect.poll(() => apple.locator("img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);

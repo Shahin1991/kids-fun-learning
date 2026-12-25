@@ -40,9 +40,9 @@ export function clipRate(prefs: VoicePrefs, path: string): ClipRate | null {
   return path.startsWith("/toddler") ? 80 : 90;
 }
 
-/** A sentence's clip file name. A name used as a sentence ("Dog.") may be listed without its full stop. */
+/** A sentence's clip file name. A line may be listed without its last mark ("Dog." or "A is for Apple!"). */
 function clipId(manifest: ClipManifest, sentence: string): string | undefined {
-  const key = [sentence, sentence.replace(/\.$/, "")].find((k) => Object.hasOwn(manifest.clips, k));
+  const key = [sentence, sentence.replace(/[.!]$/, "")].find((k) => Object.hasOwn(manifest.clips, k));
   return key === undefined ? undefined : manifest.clips[key];
 }
 

@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { join } from "node:path";
 import { promisify } from "node:util";
 import ts from "typescript";
+import { runnerImport } from "vite";
 
 const load = async (file) => {
   const js = ts.transpileModule(readFileSync(file, "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
@@ -18,6 +19,8 @@ const load = async (file) => {
 const { CLIP_RATES, CLIP_VOICE, clipSentences } = await load("src/lib/audio/clips.ts");
 const { ALPHABET } = await load("src/data/alphabet.ts");
 const { CARS } = await load("src/lib/car-wash/wash.ts");
+// The books are put together from several files, so they need a real loader
+const { BOOKS } = (await runnerImport("./src/data/books.ts", { configFile: false, logLevel: "error", resolve: { alias: { "@": join(process.cwd(), "src") } } })).module;
 
 // --- Collect the lines ------------------------------------------------------------------------------
 
@@ -54,6 +57,9 @@ for (const name of new Set(CARS.map((c) => c.name))) add(`Oh no, a muddy ${name}
 for (let n = 0; n <= 144; n++) add(String(n));
 for (let n = 1; n <= 20; n++) add(`Find the number ${n}`);
 for (const { letter, word } of ALPHABET) [letter, `${letter}!`, `${letter} is for ${word}`, `Find the letter ${letter}`].forEach(add);
+
+// Every book page exactly as it is read, however the line was put together
+for (const { title, pages } of BOOKS) [title, ...pages.map((p) => p.say)].forEach((t) => lines.add(t));
 
 const sentences = [...new Set([...lines].flatMap(clipSentences))].sort();
 const idOf = (s) => createHash("sha1").update(`${CLIP_VOICE}|${s}`).digest("hex").slice(0, 16);
