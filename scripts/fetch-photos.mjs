@@ -8,13 +8,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 
-// name, image, source page, author, licence, then if needed the part to use: left, top, right, bottom (0 to 1)
+// name, image (a web address, or a file in scripts/photos/), source page, author, licence, then if needed the part to use: left, top, right, bottom (0 to 1)
 const PHOTOS = [
   ["apple", "https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvcHgxMTM4NTA5LWltYWdlLWt3dndidjRrLmpwZw.jpg", "https://www.rawpixel.com/image/5913734/image-background-public-domain-fruit", "rawpixel", "CC0"],
   ["ball", "https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9zdGF0aWMvaW1hZ2Uvd2Vic2l0ZS8yMDIyLTA0L2xyL2lzMTMxMDUtaW1hZ2Uta3d2d3NodXUuanBn.jpg", "https://www.rawpixel.com/image/5916861/image-public-domain-green-free", "rawpixel", "CC0"],
   ["cat", "https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvdXB3azYyMTc2ODMxLXdpa2ltZWRpYS1pbWFnZS1rb3duY2p3bS5qcGc.jpg", "https://www.rawpixel.com/image/3296943/free-photo-image-kitten-abyssinian-animal", "rawpixel", "CC0"],
   ["chick", "https://pixnio.com/free-images/2017/02/08/2017-05-08-07-27-36.jpg", "https://pixnio.com/fauna-animals/birds/chicken-pictures/curious-bird-yellow-chick", "Pixnio", "CC0"],
-  ["cow", "https://upload.wikimedia.org/wikipedia/commons/thumb/7/78/Cow_with_ear_tag_%2820130911-OC-RBN-3760_%289733482279%29%29.jpg/1280px-Cow_with_ear_tag_%2820130911-OC-RBN-3760_%289733482279%29%29.jpg", "https://commons.wikimedia.org/wiki/File:Cow_with_ear_tag_(20130911-OC-RBN-3760_(9733482279)).jpg", "U.S. Department of Agriculture", "Public domain", [0.14, 0, 1, 1]],
+  ["cow", "scripts/photos/cow.jpeg", "supplied by the app's owner", "", "not recorded"],
   ["dog", "https://live.staticflickr.com/3083/2429817768_96e6c439d3_b.jpg", "https://www.flickr.com/photos/37996646802@N01/2429817768", "cogdogblog", "CC0"],
   ["duck", "https://upload.wikimedia.org/wikipedia/commons/2/2a/Duck-293474_white_background.jpg", "https://commons.wikimedia.org/wiki/File:Duck-293474_white_background.jpg", "Kapa65", "CC0"],
   ["elephant", "https://upload.wikimedia.org/wikipedia/commons/thumb/1/17/African_bush_elephant%2C_South_Luangwa_National_Park_%2851866798415%29.jpg/1280px-African_bush_elephant%2C_South_Luangwa_National_Park_%2851866798415%29.jpg", "https://commons.wikimedia.org/wiki/File:African_bush_elephant,_South_Luangwa_National_Park_(51866798415).jpg", "I've Got It On Film!", "CC BY 2.0"],
@@ -52,7 +52,8 @@ const tmp = mkdtempSync(join(tmpdir(), "book-photos-"));
 const cutout = join(tmp, "cutout");
 execFileSync("swiftc", ["-O", "scripts/cutout.swift", "-o", cutout]);
 
-const one = async ([name, url, , , , part = [0, 0, 1, 1]]) => {
+const load = async (url) => {
+  if (!url.startsWith("https:")) return readFileSync(url);
   const get = () => fetch(url, { headers: { "User-Agent": "fetch-photos/1.0" }, signal: AbortSignal.timeout(30_000) });
   let res = await get();
   for (let tries = 0; res.status === 429 && tries < 3; tries++) {
@@ -61,7 +62,11 @@ const one = async ([name, url, , , , part = [0, 0, 1, 1]]) => {
     res = await get();
   }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const { data, info } = await sharp(Buffer.from(await res.arrayBuffer())).rotate().flatten({ background: "#fff" }).png().toBuffer({ resolveWithObject: true });
+  return Buffer.from(await res.arrayBuffer());
+};
+
+const one = async ([name, url, , , , part = [0, 0, 1, 1]]) => {
+  const { data, info } = await sharp(await load(url)).rotate().flatten({ background: "#fff" }).png().toBuffer({ resolveWithObject: true });
   const [l, t, r, b] = part;
   const box = { left: Math.round(l * info.width), top: Math.round(t * info.height), width: Math.round((r - l) * info.width), height: Math.round((b - t) * info.height) };
   const from = join(tmp, `${name}.png`);

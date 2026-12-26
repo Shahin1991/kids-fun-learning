@@ -17,7 +17,7 @@ CC BY licences: https://creativecommons.org/licenses/by/<version>/
 | ball | rawpixel | CC0 | https://www.rawpixel.com/image/5916861/image-public-domain-green-free |
 | cat | rawpixel | CC0 | https://www.rawpixel.com/image/3296943/free-photo-image-kitten-abyssinian-animal |
 | chick | Pixnio | CC0 | https://pixnio.com/fauna-animals/birds/chicken-pictures/curious-bird-yellow-chick |
-| cow | U.S. Department of Agriculture | Public domain | https://commons.wikimedia.org/wiki/File:Cow_with_ear_tag_(20130911-OC-RBN-3760_(9733482279)).jpg |
+| cow | see source | not recorded | supplied by the app's owner |
 | dog | cogdogblog | CC0 | https://www.flickr.com/photos/37996646802@N01/2429817768 |
 | duck | Kapa65 | CC0 | https://commons.wikimedia.org/wiki/File:Duck-293474_white_background.jpg |
 | elephant | I've Got It On Film! | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:African_bush_elephant,_South_Luangwa_National_Park_(51866798415).jpg |
