@@ -1,9 +1,9 @@
 import type { SceneDef } from "@/components/art/Scene";
-import { ABC_PHOTOS, type PhotoDef } from "./abc-photos";
 import { ALPHABET } from "./alphabet";
 import { ANIMALS } from "./animals";
 import { COLORS } from "./colors";
 import { COUNT_OBJECTS } from "./numbers";
+import { ABC_PHOTOS, ANIMAL_PHOTOS, type PhotoDef } from "./photos";
 import { SHAPES } from "./shapes";
 import { CBSE_BOOKS } from "./cbse-stories";
 import { STORIES } from "./stories";
@@ -21,7 +21,7 @@ export interface BookPage {
   /** Show the emoji this many times (counting pages) */
   count?: number;
   art?: string;
-  /** A real photo that plays when tapped; the emoji is only a fallback if it fails to load */
+  /** A cut-out photo that plays when tapped; the emoji is only a fallback if it fails to load */
   photo?: PhotoDef;
   swatch?: string;
   shapePath?: string;
@@ -102,7 +102,7 @@ export const BOOKS: BookDef[] = [
     color: "#ff9f43",
     dark: "#d97a14",
     pages: [
-      ...ANIMALS.map((a, i) => ({ id: a.id, bg: TINTS[i % TINTS.length], fg: ACCENTS[i % ACCENTS.length], emoji: a.emoji, art: a.art, caption: a.label, say: `${a.label}. ${a.phrase}` })),
+      ...ANIMALS.map((a, i) => ({ id: a.id, bg: TINTS[i % TINTS.length], fg: ACCENTS[i % ACCENTS.length], emoji: a.emoji, photo: { ...ANIMAL_PHOTOS[a.id], call: a.sound }, caption: a.label, say: `${a.label}. ${a.phrase}` })),
       END_PAGE,
     ],
   },

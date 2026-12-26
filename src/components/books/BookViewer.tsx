@@ -36,7 +36,7 @@ function PageFace({ page, n, total, active, near, taps, onPhoto }: { page: BookP
   const count = page.count ?? 1;
   if (page.scene) return <StoryFace page={page} n={n} total={total} />;
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-between px-4 pb-3 pt-5 text-ink" style={{ background: `linear-gradient(100deg, rgba(0,0,0,0.10) 0, rgba(0,0,0,0) 7%), ${page.bg}` }}>
+    <div className="absolute inset-0 flex flex-col items-center justify-between px-4 pb-3 pt-5 text-ink" style={{ background: page.photo ? page.bg : `linear-gradient(100deg, rgba(0,0,0,0.10) 0, rgba(0,0,0,0) 7%), ${page.bg}` }}>
       <p className="font-extrabold leading-none" style={{ color: page.fg, fontSize: page.photo ? "min(6rem, 15vw, 10dvh)" : "clamp(2.8rem, 15vw, 6rem)" }}>{page.big ?? " "}</p>
       <div className="flex min-h-0 flex-1 items-center justify-center">
         {page.photo ? (

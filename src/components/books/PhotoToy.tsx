@@ -5,7 +5,7 @@ import { motion, useAnimationControls, type TargetAndTransition } from "framer-m
 import { useEffect, useState } from "react";
 import { Burst } from "@/components/Burst";
 import { useAppReducedMotion } from "@/components/ReducedMotionProvider";
-import type { PhotoDef, PhotoMove } from "@/data/abc-photos";
+import type { PhotoDef, PhotoMove } from "@/data/photos";
 
 /** Every move starts and ends at rest, so a tap in the middle of one simply starts it again. */
 const MOVES: Record<PhotoMove, TargetAndTransition> = {
@@ -22,14 +22,13 @@ const MOVES: Record<PhotoMove, TargetAndTransition> = {
 const REST = { x: 0, y: 0, rotate: 0, scale: 1, scaleX: 1, scaleY: 1 };
 
 /**
- * A real photo on a book page that plays when tapped. The book owns the pointer (a drag turns the page), so it
+ * A cut-out photo on a book page that plays when tapped. The book owns the pointer (a drag turns the page), so it
  * passes taps in as `taps`; `onActivate` covers keyboards and screen readers.
  */
 export function PhotoToy({ photo, emoji, label, active, taps, onActivate }: { photo: PhotoDef; emoji: string; label: string; active: boolean; taps: number; onActivate: () => void }) {
   const reduced = useAppReducedMotion();
   const controls = useAnimationControls();
   const [failed, setFailed] = useState(false);
-  const shape = photo.round ? "rounded-full" : "rounded-[2rem]";
 
   useEffect(() => {
     if (!taps || reduced) return;
@@ -49,14 +48,14 @@ export function PhotoToy({ photo, emoji, label, active, taps, onActivate }: { ph
     >
       <motion.span className="block h-full w-full" animate={controls}>
         <motion.span
-          className={`relative block h-full w-full overflow-hidden border-[6px] border-white bg-white shadow-xl ${shape}`}
+          className="relative block h-full w-full"
           animate={active && !reduced ? { scale: [1, 1.025, 1] } : { scale: 1 }}
           transition={active && !reduced ? { duration: 2.8, repeat: Infinity, ease: "easeInOut" } : { duration: 0 }}
         >
           {failed ? (
             <span className="flex h-full items-center justify-center text-[6rem] leading-none" aria-hidden>{emoji}</span>
           ) : (
-            <Image src={photo.src} alt="" fill sizes="16rem" loading="eager" unoptimized draggable={false} className="object-cover" onError={() => setFailed(true)} />
+            <Image src={photo.src} alt="" fill sizes="16rem" loading="eager" unoptimized draggable={false} className="object-contain" onError={() => setFailed(true)} />
           )}
         </motion.span>
       </motion.span>

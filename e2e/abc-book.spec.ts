@@ -34,3 +34,16 @@ test("the ABC Book shows photos that play on a tap and still turn on a swipe", a
   await expect(page.getByText("Page 2 / 27")).toBeVisible();
   await expect(page.getByRole("button", { name: "B is for Ball. Tap to play" })).toBeVisible();
 });
+
+test("Animal Friends shows cut-out animals on a plain page, and a tap plays one", async ({ page }) => {
+  await page.goto("/early-learning/books");
+  await page.getByRole("button", { name: "Open Animal Friends" }).click();
+  await page.getByRole("button", { name: "Next page" }).click();
+  const dog = page.getByRole("button", { name: "Dog. Tap to play" });
+  await expect(dog).toBeVisible();
+  await expect.poll(() => dog.locator("img").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  await page.waitForTimeout(1200); // the page has finished turning
+  await dog.click();
+  await expect(dog.getByText("⭐").first()).toBeAttached();
+  await expect(page.getByText("Page 1 / 11")).toBeVisible();
+});
