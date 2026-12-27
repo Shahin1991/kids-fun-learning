@@ -13,7 +13,7 @@ export interface PhotoDef {
 const photo = (name: string, move: PhotoMove, extra?: Omit<PhotoDef, "src" | "move">): PhotoDef => ({ src: `/art/photos/${name}.webp`, move, ...extra });
 
 /**
- * Real photographs for the books: one thing each, cut out of its background (transparent), so it stands on the
+ * Realistic pictures for the books: one thing each, cut out of its background (transparent), so it stands on the
  * plain colour of the page. Made by scripts/fetch-photos.mjs; sources and licences: public/art/ATTRIBUTION.md
  */
 export const ABC_PHOTOS: Record<string, PhotoDef> = {
@@ -34,8 +34,7 @@ export const ABC_PHOTOS: Record<string, PhotoDef> = {
   O: photo("orange", "roll"),
   P: photo("pizza", "spin"),
   Q: photo("queen", "grow"),
-  // Drawn: a real rainbow is only light in the sky, with no edge to cut around
-  R: { src: "/art/photos/rainbow.svg", move: "grow" },
+  R: photo("rainbow", "grow"),
   S: photo("sun", "grow"),
   T: photo("tree", "sway"),
   U: photo("umbrella", "float"),

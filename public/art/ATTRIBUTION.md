@@ -13,36 +13,36 @@ CC BY licences: https://creativecommons.org/licenses/by/<version>/
 
 | File | Author | Licence | Source |
 | --- | --- | --- | --- |
-| apple | rawpixel | CC0 | https://www.rawpixel.com/image/5913734/image-background-public-domain-fruit |
+| apple | Kids Learning Hub | AI-generated | generated for this app |
 | ball | Kids Learning Hub | AI-generated | generated for this app |
 | cat | Kids Learning Hub | AI-generated | generated for this app |
 | chick | Pixnio | CC0 | https://pixnio.com/fauna-animals/birds/chicken-pictures/curious-bird-yellow-chick |
 | cow | Kids Learning Hub | AI-generated | generated for this app |
-| dog | cogdogblog | CC0 | https://www.flickr.com/photos/37996646802@N01/2429817768 |
+| dog | Kids Learning Hub | AI-generated | generated for this app |
 | duck | Kapa65 | CC0 | https://commons.wikimedia.org/wiki/File:Duck-293474_white_background.jpg |
 | elephant | Kids Learning Hub | AI-generated | generated for this app |
-| fish | see source | Public domain | https://commons.wikimedia.org/wiki/File:Domesticcometgoldfish.jpg |
+| fish | Kids Learning Hub | AI-generated | generated for this app |
 | frog | Kids Learning Hub | AI-generated | generated for this app |
-| grapes | Pixnio | CC0 | https://pixnio.com/media/grapes-dark-blue-fruit-ripe-fruit-delicious |
+| grapes | Kids Learning Hub | AI-generated | generated for this app |
 | horse | Halyna Feshchak | CC0 | https://commons.wikimedia.org/wiki/File:Beautiful_Brown_Horse_(198516275).jpeg |
-| house | Pixnio | CC0 | https://pixnio.com/objects/toys/cityscape-handmade-miniature-toys-toyshop-door-estate-house |
-| ice-cream | TheCulinaryGeek | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Strawberry_ice_cream_cone_(5076899310).jpg |
+| house | Kids Learning Hub | AI-generated | generated for this app |
+| ice-cream | Kids Learning Hub | AI-generated | generated for this app |
 | juice | Kids Learning Hub | AI-generated | generated for this app |
-| kite | Pixnio | CC0 | https://pixnio.com/objects/toys/yellow-kite-blue-sky-outdoor-dragon-wind-fun-rope-toy |
-| lion | Kevin Pluck | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Lion_waiting_in_Namibia_(cropped).jpg |
-| moon | Kasyap | CC0 | https://commons.wikimedia.org/wiki/File:Full_Moon_on_Buddha_purnima.jpg |
-| nest | congerdesign | CC0 | https://pixnio.com/holidays/easter/nest-egg-chicken-bird-grass-wood |
+| kite | Kids Learning Hub | AI-generated | generated for this app |
+| lion | Kids Learning Hub | AI-generated | generated for this app |
+| moon | Kids Learning Hub | AI-generated | generated for this app |
+| nest | Kids Learning Hub | AI-generated | generated for this app |
 | orange | Kids Learning Hub | AI-generated | generated for this app |
 | pig | Kids Learning Hub | AI-generated | generated for this app |
-| pizza | Pixnio | CC0 | https://pixnio.com/food-and-drink/pizza/dinner-sauce-cheese-tomato-pizza-mozzarella-lunch-food-meal |
+| pizza | Kids Learning Hub | AI-generated | generated for this app |
 | queen | Kids Learning Hub | AI-generated | generated for this app |
+| rainbow | Kids Learning Hub | AI-generated | generated for this app |
 | sheep | Pixnio | CC0 | https://pixnio.com/media/lamb-animals-animal-outdoor-grass |
 | sun | Kids Learning Hub | AI-generated | generated for this app |
-| tree | Pixnio | CC0 | https://pixnio.com/still-life/tree-bonsai-plant-nature-herb-still-life |
-| umbrella | congerdesign | CC0 | https://pixnio.com/objects/umbrella-sky-rain-colorful |
-| violin | Just plain Bill | CC0 | https://commons.wikimedia.org/wiki/File:Violin_VL100.png |
+| tree | Kids Learning Hub | AI-generated | generated for this app |
+| umbrella | Kids Learning Hub | AI-generated | generated for this app |
+| violin | Kids Learning Hub | AI-generated | generated for this app |
 | whale | Kids Learning Hub | AI-generated | generated for this app |
 | xylophone | Kids Learning Hub | AI-generated | generated for this app |
-| yo-yo | Evan-Amos | Public domain | https://commons.wikimedia.org/wiki/File:Yo-Yo-Plastic-Toy-Green.jpg |
-| zebra | Gusjer, Madrid | CC BY 2.0 | https://commons.wikimedia.org/wiki/File:Common_zebra_1.jpg |
-| rainbow | Kids Learning Hub | own work | drawn, not a photo |
+| yo-yo | Kids Learning Hub | AI-generated | generated for this app |
+| zebra | Kids Learning Hub | AI-generated | generated for this app |
