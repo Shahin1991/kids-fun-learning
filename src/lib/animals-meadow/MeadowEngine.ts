@@ -1,10 +1,12 @@
 import * as THREE from "three";
 import { ANIMALS, type TapItem } from "@/data/animals";
+import { ANIMAL_PHOTOS } from "@/data/photos";
 import { ToyScene, type PickInfo, type ToyOptions } from "@/lib/toy3d/ToyScene";
 import { makeBubble } from "@/lib/toy3d/bubble";
-import { buildAnimal, type AnimalRig } from "@/lib/toy3d/animals";
 import { addMeadow, type Drifter } from "@/lib/toy3d/scenery";
 import { Spring } from "@/lib/toy3d/spring";
+import { loadCutout, shadowTexture } from "./cutout";
+import { placeAnimals } from "./layout";
 
 export interface MeadowOptions extends ToyOptions {
   onTap?: (p: { id: string; index: number; label: string; phrase: string; found: number }) => void;
@@ -14,77 +16,101 @@ export interface MeadowOptions extends ToyOptions {
 interface Slot {
   item: TapItem;
   index: number;
+  /** Stands at the animal's feet and faces the child */
   outer: THREE.Group;
-  rig: AnimalRig;
-  x: number;
-  z: number;
-  forward: Spring;
-  forwardUntil: number;
+  photo: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  shadow: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  hit: THREE.Mesh;
+  aspect: number;
+  /** Size of its space, and of the picture in it */
+  cellW: number;
+  cellH: number;
+  w: number;
+  h: number;
+  y: number;
+  vy: number;
+  squash: Spring;
+  grow: Spring;
+  tilt: Spring;
+  frontUntil: number;
   bubble: { sprite: THREE.Sprite; dispose: () => void; life: number } | null;
-  lift: number;
 }
 
+/** How far in front of the camera the animals stand. They all share one distance, so none is smaller for being "far". */
+const DIST = 14;
+/** Little animals are a little smaller, but still easy to tap. */
+const SIZE: Record<string, number> = { chick: 0.78, frog: 0.8, duck: 0.86, cat: 0.92 };
+const BUBBLE_TIME = 1.8;
+
+/** The Animals game: real animals, cut out of their photos, standing in a 3D meadow. A tap makes one hop and call. */
 export class MeadowEngine extends ToyScene {
   private slots: Slot[] = [];
   private scenery: Drifter;
   private found = new Set<string>();
-  private camY = 5;
-  private camZ = 12;
-  private mounds: THREE.Mesh[] = [];
-  private moundMat = new THREE.MeshStandardMaterial({ color: 0x7ccf63, roughness: 1 });
+  private lastMilestone = 0;
+  private gone = false;
+  private shadowTex = shadowTexture();
 
   constructor(container: HTMLElement, private opts: MeadowOptions = {}) {
     super(container, 0xa9dcff, opts);
     this.scenery = addMeadow(this.stage.scene);
     ANIMALS.forEach((item, index) => {
-      const rig = buildAnimal(item.id);
       const outer = new THREE.Group();
-      outer.add(rig.group);
-      const slot: Slot = { item, index, outer, rig, x: 0, z: 0, forward: new Spring(0, 0, 90, 12), forwardUntil: 0, bubble: null, lift: 0 };
-      // Only slightly larger than the animal so a front animal never swallows taps meant for the row behind.
-      outer.add(this.hitBox(slot, 1.8, rig.height + 0.15, 1.8));
-      outer.children[outer.children.length - 1].position.y = (rig.height + 0.15) / 2;
+      // The pictures are drawn over the scenery (no depth test), so a tree or flower never covers an animal.
+      const plane = (extra: THREE.MeshBasicMaterialParameters, order: number) => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, visible: false, ...extra }));
+        m.renderOrder = order;
+        outer.add(m);
+        return m;
+      };
+      const shadow = plane({ map: this.shadowTex }, 1);
+      const photo = plane({ premultipliedAlpha: true }, 2);
+      photo.geometry.translate(0, 0.5, 0); // squash and hop from the feet
+      const slot: Slot = { item, index, outer, photo, shadow, hit: null!, aspect: 1, cellW: 1, cellH: 1, w: 1, h: 1, y: 0, vy: 0, squash: new Spring(0, 0, 220, 9), grow: new Spring(1, 1, 120, 13), tilt: new Spring(0, 0, 160, 6), frontUntil: 0, bubble: null };
+      slot.hit = this.hitBox(slot, 1, 1, 0.1);
+      outer.add(slot.hit);
       this.stage.scene.add(outer);
       this.pickables.push(outer);
       this.slots.push(slot);
+      void loadCutout(ANIMAL_PHOTOS[item.id].src, item.emoji).then(({ tex, aspect }) => {
+        if (this.gone) return tex.dispose();
+        slot.aspect = aspect;
+        photo.material.map = tex;
+        photo.material.visible = shadow.material.visible = true;
+        photo.material.needsUpdate = true;
+        this.fit(slot);
+      });
     });
     this.start();
   }
 
-  protected onResize(aspect: number) {
-    const cols = aspect > 1.3 ? 5 : 3;
-    const rows = Math.ceil(this.slots.length / cols);
-    const dist = (aspect > 1.3 ? 14 : 16 + rows) * Math.max(1, 1.2 / aspect);
-    const spacing = Math.min(5.6, (this.stage.halfWidthAt(dist) * 2 * 0.8) / cols);
-    this.slots.forEach((s, i) => {
-      const c = i % cols;
-      const r = Math.floor(i / cols);
-      s.x = (c - (cols - 1) / 2) * spacing + (r % 2 ? spacing * 0.22 : -spacing * 0.12);
-      s.z = -r * Math.min(5.5, spacing * 1.25) + 1.5;
-      // Back rows stand on a grassy terrace so they are never hidden behind the front row.
-      s.lift = r * 1.6;
-      const scale = Math.min(aspect < 0.8 ? 2.7 : 1.9, spacing / 2.0);
-      s.outer.scale.setScalar(scale);
-    });
-    this.mounds.forEach((m) => {
-      this.stage.scene.remove(m);
-      m.geometry.dispose();
-    });
-    this.mounds = [];
-    for (let r = 1; r < rows; r++) {
-      const mound = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1, r * 1.6, 40), this.moundMat);
-      mound.scale.set(cols * spacing * 0.62, 1, 3.4);
-      mound.position.set(0, (r * 1.6) / 2, -r * Math.min(5.5, spacing * 1.25) + 1.5);
-      this.stage.scene.add(mound);
-      this.mounds.push(mound);
-    }
-    this.camZ = dist;
-    // Portrait phones: look down from higher up so the rows fan out over the tall screen instead of bunching in the middle.
-    const portrait = aspect < 0.8;
-    this.camY = portrait ? dist * 0.62 : 8 + rows * 1.4;
+  protected onResize() {
     const cam = this.stage.camera;
-    cam.position.set(0, this.camY, this.camZ);
-    cam.lookAt(0, portrait ? 5.5 : 0.3, portrait ? -rows * 2.2 : -rows * 1.25);
+    const halfV = (cam.fov * Math.PI) / 360;
+    // Look down enough for the grass to reach most of the way up, so every animal stands on it.
+    cam.position.set(0, 13, 12);
+    cam.rotation.set(-(Math.atan(13 / 72) + Math.atan(0.66 * Math.tan(halfV))), 0, 0);
+    cam.updateMatrixWorld();
+    const W = this.container.clientWidth || 1;
+    const H = this.container.clientHeight || 1;
+    const unit = (this.stage.halfHeightAt(DIST) * 2) / H; // world size of one pixel
+    placeAnimals(this.slots.length, W, H).forEach((p, i) => {
+      const s = this.slots[i];
+      s.outer.position.set((p.x - W / 2) * unit, (H / 2 - p.y) * unit, -DIST).applyMatrix4(cam.matrixWorld);
+      s.outer.quaternion.copy(cam.quaternion);
+      s.cellW = p.w * unit;
+      s.cellH = p.h * unit;
+      s.hit.scale.set(s.cellW, s.cellH, 1);
+      s.hit.position.y = s.cellH * 0.44;
+      this.fit(s);
+    });
+  }
+
+  /** The largest size that fits the animal's space. */
+  private fit(s: Slot) {
+    const size = SIZE[s.item.id] ?? 1;
+    s.w = Math.min(s.cellW * 0.9, s.cellH * 0.88 * s.aspect) * size;
+    s.h = s.w / s.aspect;
   }
 
   /** Keyboard / screen reader equivalent of tapping an animal. */
@@ -99,58 +125,79 @@ export class MeadowEngine extends ToyScene {
   }
 
   private celebrate(s: Slot) {
-    s.rig.cheer();
-    s.forward.target = 1.6;
-    s.forwardUntil = this.time + 1.8;
-    s.bubble?.dispose();
-    if (s.bubble) this.stage.scene.remove(s.bubble.sprite);
+    s.grow.target = 1.16;
+    s.frontUntil = this.time + BUBBLE_TIME;
+    if (!this.reduced) {
+      if (s.y === 0) s.vy = s.h * 3.2;
+      s.tilt.kick(s.index % 2 ? 1.6 : -1.6);
+      const at = new THREE.Vector3(0, s.h * 0.8, 0.5).applyQuaternion(s.outer.quaternion).add(s.outer.position);
+      this.confetti.burst(at, [0xff6b9a, 0xffd93d, 0xffffff, 0x6bcb77], 22, 5);
+    }
+    this.dropBubble(s);
     const b = makeBubble(s.item.phrase);
-    b.sprite.position.set(0, s.rig.height + 1.3, 0);
+    b.sprite.renderOrder = 20;
     b.sprite.scale.set(0.01, 0.01, 1);
     s.outer.add(b.sprite);
-    s.bubble = { ...b, life: 1.8 };
-    if (!this.reduced) {
-      const at = s.outer.position.clone();
-      at.y += s.rig.height * s.outer.scale.y;
-      this.confetti.burst(at, [0xff6b9a, 0xffd93d, 0xffffff, 0x6bcb77], 22, 6);
-    }
+    s.bubble = { ...b, life: BUBBLE_TIME };
     this.found.add(s.item.id);
     this.opts.onTap?.({ id: s.item.id, index: s.index, label: s.item.label, phrase: s.item.phrase, found: this.found.size });
-    if (this.found.size % 5 === 0 && this.found.size > 0 && this.found.size !== this.lastMilestone) {
+    if (this.found.size % 5 === 0 && this.found.size !== this.lastMilestone) {
       this.lastMilestone = this.found.size;
       this.opts.onMilestone?.({ found: this.found.size });
     }
   }
-  private lastMilestone = 0;
+
+  private dropBubble(s: Slot) {
+    if (!s.bubble) return;
+    s.outer.remove(s.bubble.sprite);
+    s.bubble.dispose();
+    s.bubble = null;
+  }
 
   protected update(dt: number) {
     this.scenery.update(dt);
     for (const s of this.slots) {
-      if (s.forwardUntil && this.time > s.forwardUntil) {
-        s.forward.target = 0;
-        s.forwardUntil = 0;
+      if (s.frontUntil && this.time > s.frontUntil) {
+        s.grow.target = 1;
+        s.frontUntil = 0;
       }
-      const f = s.forward.step(dt);
-      s.outer.position.set(s.x, s.lift, s.z + f);
-      s.rig.update(dt, this.time, this.reduced);
+      if (s.vy || s.y) {
+        s.vy -= s.h * 13 * dt;
+        s.y += s.vy * dt;
+        if (s.y <= 0) {
+          s.y = s.vy = 0;
+          s.squash.kick(4);
+        }
+      }
+      const grow = s.grow.step(dt);
+      const squash = s.squash.step(dt);
+      // A slow breath and sway, each animal in its own time
+      const breath = this.reduced ? 0 : Math.sin(this.time * 1.9 + s.index * 1.7) * 0.012;
+      const sway = this.reduced ? 0 : Math.sin(this.time * 0.9 + s.index * 2.3) * 0.012;
+      s.photo.position.y = s.y;
+      s.photo.scale.set(s.w * grow * (1 + squash * 0.35 - breath), s.h * grow * (1 - squash * 0.45 + breath), 1);
+      s.photo.rotation.z = s.tilt.step(dt) + sway;
+      s.photo.renderOrder = s.frontUntil ? 10 : 2;
+      const shade = 1 - Math.min(0.5, s.y / s.h);
+      s.shadow.scale.set(s.w * grow * 1.05 * shade, s.w * 0.2 * shade, 1);
+      s.shadow.position.y = s.h * 0.03;
       if (s.bubble) {
         s.bubble.life -= dt;
-        const pop = Math.min(1, (1.8 - s.bubble.life) * 6);
-        const fade = Math.min(1, s.bubble.life * 3);
-        const k = Math.min(pop, fade);
-        const ease = k * (2 - k);
-        s.bubble.sprite.scale.set(3.6 * ease, 1.4 * ease, 1);
-        if (s.bubble.life <= 0) {
-          s.outer.remove(s.bubble.sprite);
-          s.bubble.dispose();
-          s.bubble = null;
-        }
+        const k = Math.max(0, Math.min(1, (BUBBLE_TIME - s.bubble.life) * 6, s.bubble.life * 3));
+        const w = Math.min(s.cellW, 3.4) * k * (2 - k);
+        s.bubble.sprite.scale.set(w, w * 0.39, 1);
+        s.bubble.sprite.position.y = s.h * 1.16 + Math.min(s.cellW, 3.4) * 0.17;
+        if (s.bubble.life <= 0) this.dropBubble(s);
       }
     }
   }
 
   protected onDestroy() {
-    for (const s of this.slots) s.bubble?.dispose();
-    this.moundMat.dispose();
+    this.gone = true;
+    this.shadowTex.dispose();
+    for (const s of this.slots) {
+      s.bubble?.dispose();
+      s.photo.material.map?.dispose();
+    }
   }
 }
