@@ -72,7 +72,7 @@ npm run voice                # make missing clips, delete unused ones
 ## 6. App playback
 
 - `AudioManager.speak` plays clips when **every** sentence of a line has one; otherwise the device voice says the whole line.
-- Speed: "Extra slow" uses 80%, "Normal" 90%, and "Slow" (the default) uses 80% under `/toddler` and 90% elsewhere.
+- Speed: "Extra slow" uses 80%, "Normal" 90%, and "Slow" (the default) uses 80% under `/toddler` and in the books (`/early-learning/books`), and 90% elsewhere.
 - Picking a device voice or a style other than "Natural" on the parent page uses the device voice.
 - A clip that fails to load falls back to the device voice.
 - Offline: clips are not downloaded up front (35 MB). `public/sw.js` saves each one the first time it plays, in a cache that survives app updates. A line not heard yet uses the device voice when offline.

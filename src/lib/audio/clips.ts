@@ -31,13 +31,14 @@ export function clipSentences(text: string): string[] {
 
 /**
  * The clip speed for these settings, or null to use the device voice (the parent picked a device
- * voice or a style the clips don't have). The middle "Slow" setting depends on the age section.
+ * voice or a style the clips don't have). The middle "Slow" setting is slower
+ * in the toddler section and in the books, where children follow along.
  */
 export function clipRate(prefs: VoicePrefs, path: string): ClipRate | null {
   if (prefs.voiceName || prefs.style !== "natural") return null;
   if (prefs.speed === "slower") return 80;
   if (prefs.speed === "normal") return 90;
-  return path.startsWith("/toddler") ? 80 : 90;
+  return path.startsWith("/toddler") || path.startsWith("/early-learning/books") ? 80 : 90;
 }
 
 /** A sentence's clip file name. A line may be listed without its last mark ("Dog." or "A is for Apple!"). */

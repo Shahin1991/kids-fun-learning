@@ -5,8 +5,8 @@ test("the ABC Book shows photos that play on a tap and still turn on a swipe", a
   await page.goto("/early-learning/books");
   await page.getByRole("button", { name: "Open ABC Book" }).click();
   const next = page.getByRole("button", { name: "Next page" });
-  // Read by the pre-made voice, not the device's
-  const line = page.waitForResponse((r) => r.url().endsWith(`/voice/90/${clipManifest.clips["A is for Apple!"]}.mp3`) && r.ok());
+  // Read by the pre-made voice (at its slower speed), not the device's
+  const line = page.waitForResponse((r) => r.url().endsWith(`/voice/80/${clipManifest.clips["A is for Apple!"]}.mp3`) && r.ok());
   await next.click();
   await line;
   const apple = page.getByRole("button", { name: "A is for Apple. Tap to play" });

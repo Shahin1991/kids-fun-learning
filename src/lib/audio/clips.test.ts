@@ -23,7 +23,10 @@ describe("clip sentences", () => {
 describe("clip choice", () => {
   it("picks the rate from the speed setting, and by age section on the middle one", () => {
     expect(clipRate(DEFAULT_VOICE, "/toddler/animals")).toBe(80);
+    expect(clipRate(DEFAULT_VOICE, "/early-learning/books")).toBe(80);
+    expect(clipRate(DEFAULT_VOICE, "/early-learning/counting")).toBe(90);
     expect(clipRate(DEFAULT_VOICE, "/advanced/clock")).toBe(90);
+    expect(clipRate({ ...DEFAULT_VOICE, speed: "normal" }, "/early-learning/books")).toBe(90);
     expect(clipRate({ ...DEFAULT_VOICE, speed: "slower" }, "/advanced/clock")).toBe(80);
     expect(clipRate({ ...DEFAULT_VOICE, speed: "normal" }, "/toddler/animals")).toBe(90);
   });
