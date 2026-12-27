@@ -257,6 +257,7 @@ export default function ParentDashboard() {
         </label>
         <Button variant="ghost" onClick={() => audioManager.speak(VOICE_SAMPLE, normalizeVoice(settings.voice))}>🔊 Test voice</Button>
         <p className="mt-2 text-sm opacity-70">The app&apos;s voice is computer-generated. Lines without a recording, and any other style or voice chosen here, use this device&apos;s own voice.</p>
+        <Link href="/parent/sound-test" className="mt-2 inline-flex min-h-touch items-center text-lg font-bold underline">🎵 Compare new sounds</Link>
       </Card>
 
       {relayConfigured() && (

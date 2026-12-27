@@ -1,6 +1,6 @@
 import { encodeWavDataUri } from "./wav-encoder";
 
-const SAMPLE_RATE = 22050;
+export const SAMPLE_RATE = 22050;
 
 export interface ToneNote {
   freq: number;
@@ -11,6 +11,10 @@ export interface ToneNote {
 
 /** Render notes back-to-back with a soft attack/release so there are no clicks. */
 export function renderNotes(notes: ToneNote[], wave: "sine" | "triangle" = "sine"): string {
+  return encodeWavDataUri(renderNoteSamples(notes, wave), SAMPLE_RATE);
+}
+
+export function renderNoteSamples(notes: ToneNote[], wave: "sine" | "triangle" = "sine"): Float32Array {
   const total = notes.reduce((sum, n) => sum + n.duration, 0);
   const samples = new Float32Array(Math.ceil(total * SAMPLE_RATE));
   let offset = 0;
@@ -27,7 +31,7 @@ export function renderNotes(notes: ToneNote[], wave: "sine" | "triangle" = "sine
     }
     offset += len;
   }
-  return encodeWavDataUri(samples, SAMPLE_RATE);
+  return samples;
 }
 
 /** C major pentatonic, so any pitch the child triggers sounds pleasant. */
@@ -117,6 +121,10 @@ export function renderBell(freq: number, seconds = 0.9): string {
  * Variant 0 is a warm marimba-like tone (overtone at 3x); variant 1 is a brighter chime (overtone at 2x).
  */
 export function renderTap(freq: number, variant = 0, seconds = 0.22): string {
+  return encodeWavDataUri(renderTapSamples(freq, variant, seconds), SAMPLE_RATE);
+}
+
+export function renderTapSamples(freq: number, variant = 0, seconds = 0.22): Float32Array {
   const len = Math.floor(seconds * SAMPLE_RATE);
   const samples = new Float32Array(len);
   const ratio = variant % 2 === 0 ? 3 : 2;
@@ -128,7 +136,7 @@ export function renderTap(freq: number, variant = 0, seconds = 0.22): string {
     const tone = Math.sin(2 * Math.PI * freq * t) + 0.3 * Math.sin(2 * Math.PI * freq * ratio * t) * Math.exp(-t * 30);
     samples[i] = tone * 0.3 * env;
   }
-  return encodeWavDataUri(samples, SAMPLE_RATE);
+  return samples;
 }
 
 /** Sports effects: a ball "clack", a wooden knock, a dart/arrow thud, a throw whoosh and a pocket plunk. */
